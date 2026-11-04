@@ -1,0 +1,235 @@
+import { useState, FormEvent } from 'react';
+import { Card } from '../components/Card';
+import { Button } from '../components/Button';
+import { Input } from '../components/Input';
+import { Select } from '../components/Select';
+import { Textarea } from '../components/Textarea';
+import { useWebhook } from '../hooks/useWebhook';
+import { useToast } from '../contexts/ToastContext';
+import { useConfig } from '../contexts/ConfigContext';
+import { useModels } from '../contexts/ModelsContext';
+import { modelsToOptions } from '../utils/modelUtils';
+
+export const ChatPage: React.FC = () => {
+  const { config } = useConfig();
+  const { models, loading: modelsLoading } = useModels();
+  const { callWebhook, loading } = useWebhook();
+  const { success, error } = useToast();
+  
+  // Options des modèles avec les modèles disponibles
+  const modelOptions = modelsToOptions(models);
+  
+  // Déterminer le modèle par défaut : utiliser le defaultModel de la config ou le premier disponible
+  const defaultModel = config.defaultModel || (modelOptions.length > 0 ? modelOptions[0].value : 'openai/gpt-oss-120b');
+  
+  const [formData, setFormData] = useState({
+    collection_id: '',
+    model: defaultModel,
+    max_tokens: 1500,
+    score_threshold: 0.3,
+    rag_limit: 5,
+    temperature: 0.4,
+    system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis.',
+    user_message: '',
+  });
+  
+  const [result, setResult] = useState<any>(null);
+
+  const handleFieldChange = (fieldName: string, value: string | number) => {
+    setFormData(prev => ({ ...prev, [fieldName]: value }));
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!formData.collection_id) {
+      error('Erreur', 'Le champ collection_id est requis');
+      return;
+    }
+    if (!formData.user_message) {
+      error('Erreur', 'Le message utilisateur est requis');
+      return;
+    }
+
+    try {
+      const payload = {
+        collection_id: Number(formData.collection_id),
+        messages: [
+          { role: 'system', content: formData.system_prompt },
+          { role: 'user', content: formData.user_message },
+        ],
+        model: formData.model,
+        max_tokens: Number(formData.max_tokens),
+        score_threshold: Number(formData.score_threshold),
+        rag_limit: Number(formData.rag_limit),
+        temperature: Number(formData.temperature),
+      };
+
+      const result = await callWebhook('albert-rag-chat', payload);
+      if (result.error) {
+        error('Erreur', result.error);
+      } else {
+        setResult(result.data);
+        success('Succès', 'Réponse générée avec succès');
+      }
+    } catch (err) {
+      error('Erreur', 'Une erreur est survenue');
+    }
+  };
+
+  const clearForm = () => {
+    setFormData({
+      collection_id: '',
+      model: config.defaultModel || 'openai/gpt-oss-120b',
+      max_tokens: 1500,
+      score_threshold: 0.3,
+      rag_limit: 5,
+      temperature: 0.4,
+      system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis.',
+      user_message: '',
+    });
+    setResult(null);
+  };
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <h1 className="ds-page-title">Chat RAG</h1>
+        <p className="r-card-desc">
+          Répondre à une question en s'appuyant sur les documents de votre collection Albert.
+        </p>
+      </div>
+
+      {/* Informations */}
+      <Card title="Informations">
+        <p className="r-card-desc mb-4">
+          Répondre à une question en s'appuyant sur les documents de votre collection Albert.
+        </p>
+        <code className="r-code-block">
+          {config.baseUrl.replace(/\/$/, '')}/albert-rag-chat
+        </code>
+      </Card>
+
+      {/* Paramètres RAG */}
+      <Card title="Paramètres RAG">
+        <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
+          <div className="ds-grid-3">
+            <Input
+              label="ID Collection *"
+              type="number"
+              value={formData.collection_id}
+              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+              placeholder="12345"
+              required
+            />
+            <Select
+              label="Modèle"
+              options={modelOptions}
+              value={formData.model}
+              onChange={(e) => handleFieldChange('model', e.target.value)}
+              disabled={modelsLoading}
+              hint={modelsLoading ? 'Chargement des modèles...' : 'Sélectionnez un modèle disponible'}
+            />
+            <Input
+              label="Max Tokens"
+              type="number"
+              value={formData.max_tokens}
+              onChange={(e) => handleFieldChange('max_tokens', e.target.value)}
+              placeholder="1500"
+            />
+            <Input
+              label="Seuil de score"
+              type="number"
+              step="0.1"
+              value={formData.score_threshold}
+              onChange={(e) => handleFieldChange('score_threshold', e.target.value)}
+              placeholder="0.3"
+            />
+            <Input
+              label="Limite RAG"
+              type="number"
+              value={formData.rag_limit}
+              onChange={(e) => handleFieldChange('rag_limit', e.target.value)}
+              placeholder="5"
+            />
+            <Input
+              label="Température"
+              type="number"
+              step="0.1"
+              value={formData.temperature}
+              onChange={(e) => handleFieldChange('temperature', e.target.value)}
+              placeholder="0.4"
+            />
+          </div>
+          
+          <Textarea
+            label="System Prompt"
+            value={formData.system_prompt}
+            onChange={(e) => handleFieldChange('system_prompt', e.target.value)}
+            placeholder="Tu es un assistant pédagogique..."
+            rows={3}
+          />
+          
+          <Textarea
+            label="Votre question *"
+            value={formData.user_message}
+            onChange={(e) => handleFieldChange('user_message', e.target.value)}
+            placeholder="Posez votre question..."
+            rows={4}
+            required
+          />
+          
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" variant="primary" isLoading={loading}>
+              <span className="material-icons-round">send</span>
+              Envoyer
+            </Button>
+            <Button type="button" variant="secondary" onClick={clearForm}>
+              <span className="material-icons-round">delete</span>
+              Effacer
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* Résultat */}
+      {result && (
+        <Card title="Réponse">
+          <div className="r-card" style={{ background: 'var(--r-surface-alt)' }}>
+            <p className="r-card-desc whitespace-pre-wrap">
+              {result.choices?.[0]?.message?.content || 'Pas de réponse'}
+            </p>
+          </div>
+          
+          <div className="ds-grid-3 mt-4">
+            <div className="r-stat-card">
+              <span className="r-stat-label">Modèle</span>
+              <span className="r-stat-value" style={{ fontSize: '1.2rem' }}>{result.model}</span>
+            </div>
+            <div className="r-stat-card">
+              <span className="r-stat-label">Chunks</span>
+              <span className="r-stat-value" style={{ fontSize: '1.2rem' }}>{result.rag_chunks}</span>
+            </div>
+            <div className="r-stat-card">
+              <span className="r-stat-label">Durée</span>
+              <span className="r-stat-value" style={{ fontSize: '1.2rem' }}>{result.duration_ms}ms</span>
+            </div>
+          </div>
+          
+          <div className="mt-4">
+            <details className="r-accordion">
+              <summary className="r-accordion-trigger">
+                <span>Données techniques</span>
+                <span className="material-icons-round r-accordion-chevron">expand_more</span>
+              </summary>
+              <div className="r-accordion-body">
+                <pre className="r-code-block">
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              </div>
+            </details>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};

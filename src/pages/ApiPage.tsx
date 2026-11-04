@@ -1,0 +1,180 @@
+import { useState, FormEvent } from 'react';
+import { Card } from '../components/Card';
+import { Button } from '../components/Button';
+import { Input } from '../components/Input';
+import { Select } from '../components/Select';
+import { useWebhook } from '../hooks/useWebhook';
+import { useToast } from '../contexts/ToastContext';
+import { useConfig } from '../contexts/ConfigContext';
+
+const API_ENDPOINTS = [
+  { id: 'models-list', name: 'Lister les modèles', path: 'albert-rag-models-list', fields: [] },
+  { id: 'collections-list', name: 'Lister les collections', path: 'albert-rag-collections-list', fields: [
+    { name: 'visibility', type: 'select', label: 'Visibilité', options: [{ value: '', label: 'Toutes' }, { value: 'public', label: 'Publiques' }, { value: 'private', label: 'Privées' }] },
+    { name: 'limit', type: 'number', label: 'Limite', placeholder: '100' },
+    { name: 'offset', type: 'number', label: 'Offset', placeholder: '0' },
+  ]},
+  { id: 'collections-create', name: 'Créer une collection', path: 'albert-rag-collections-create', fields: [
+    { name: 'name', type: 'string', label: 'Nom', required: true, placeholder: 'mon-cours' },
+    { name: 'description', type: 'string', label: 'Description', placeholder: 'Description optionnelle' },
+    { name: 'visibility', type: 'select', label: 'Visibilité', options: [{ value: 'private', label: 'Privée' }, { value: 'public', label: 'Publique' }] },
+  ]},
+  { id: 'collections-delete', name: 'Supprimer une collection', path: 'albert-rag-collections-delete', fields: [
+    { name: 'collection_id', type: 'number', label: 'ID Collection', required: true, placeholder: '12345' },
+  ]},
+  { id: 'documents-list', name: 'Lister les documents', path: 'albert-rag-list', fields: [
+    { name: 'collection_id', type: 'number', label: 'ID Collection', required: true, placeholder: '12345' },
+    { name: 'limit', type: 'number', label: 'Limite', placeholder: '100' },
+    { name: 'offset', type: 'number', label: 'Offset', placeholder: '0' },
+  ]},
+  { id: 'document-delete', name: 'Supprimer un document', path: 'albert-rag-delete', fields: [
+    { name: 'document_id', type: 'number', label: 'ID Document', required: true, placeholder: '42' },
+  ]},
+  { id: 'chunks-list', name: 'Lister les chunks', path: 'albert-rag-chunks', fields: [
+    { name: 'document_id', type: 'number', label: 'ID Document', required: true, placeholder: '42' },
+    { name: 'limit', type: 'number', label: 'Limite', placeholder: '20' },
+    { name: 'offset', type: 'number', label: 'Offset', placeholder: '0' },
+  ]},
+  { id: 'search', name: 'Recherche sémantique', path: 'albert-rag-search', fields: [
+    { name: 'collection_id', type: 'number', label: 'ID Collection', required: true, placeholder: '12345' },
+    { name: 'query', type: 'string', label: 'Requête', required: true, placeholder: 'Ma question...' },
+    { name: 'method', type: 'select', label: 'Méthode', options: [{ value: 'semantic', label: 'Sémantique' }, { value: 'keyword', label: 'Mots-clés' }], defaultValue: 'semantic' },
+    { name: 'limit', type: 'number', label: 'Limite', required: true, placeholder: '5' },
+    { name: 'score_threshold', type: 'number', label: 'Seuil de score', placeholder: '0.3' },
+  ]},
+];
+
+export const ApiPage: React.FC = () => {
+  const { config } = useConfig();
+  const { callWebhook, loading } = useWebhook();
+  const { success, error } = useToast();
+  const [activeEndpoint, setActiveEndpoint] = useState('models-list');
+  const [formData, setFormData] = useState<Record<string, any>>({});
+  const [results, setResults] = useState<Record<string, any>>({});
+  
+  const endpoint = API_ENDPOINTS.find(e => e.id === activeEndpoint) || API_ENDPOINTS[0];
+  
+  const handleFieldChange = (fieldName: string, value: string | number) => 
+    setFormData(prev => ({ ...prev, [fieldName]: value }));
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const requiredFields = endpoint.fields.filter(f => f.required);
+    const missingFields = requiredFields.filter(f => !formData[f.name]);
+    
+    if (missingFields.length > 0) {
+      error('Champs manquants', 'Les champs suivants sont requis: ' + missingFields.map(f => f.label).join(', '));
+      return;
+    }
+    
+    try {
+      const payload: Record<string, any> = {};
+      endpoint.fields.forEach(field => {
+        if (formData[field.name] !== undefined && formData[field.name] !== '') {
+          payload[field.name] = field.type === 'number' ? Number(formData[field.name]) : formData[field.name];
+        }
+      });
+      
+      const result = await callWebhook(endpoint.path, payload);
+      if (result.error) {
+        error('Erreur', result.error);
+      } else {
+        setResults(prev => ({ ...prev, [endpoint.id]: result.data }));
+        success('Succès', 'Appel à ' + endpoint.name + ' réussi');
+      }
+    } catch (err) {
+      error('Erreur', 'Une erreur est survenue');
+    }
+  };
+
+  const clearForm = () => {
+    setFormData({});
+    setResults(prev => ({ ...prev, [endpoint.id]: undefined }));
+  };
+
+  const renderField = (field: any) => {
+    const commonProps = {
+      key: field.name,
+      label: field.label,
+      value: formData[field.name] || field.defaultValue || '',
+      onChange: (e: any) => handleFieldChange(field.name, e.target.value),
+      required: field.required,
+      placeholder: field.placeholder
+    };
+    
+    if (field.type === 'select') return <Select {...commonProps} options={field.options || []} />;
+    if (field.type === 'number') return <Input {...commonProps} type="number" />;
+    return <Input {...commonProps} type="text" />;
+  };
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <h1 className="ds-page-title">API RAG - Administration</h1>
+      </div>
+
+      {/* Sélection de l'endpoint */}
+      <Card title="Sélectionner un endpoint">
+        <div className="flex flex-wrap gap-2">
+          {API_ENDPOINTS.map(ep => (
+            <button
+              key={ep.id}
+              onClick={() => setActiveEndpoint(ep.id)}
+              className={`r-btn r-btn-${activeEndpoint === ep.id ? 'primary' : 'secondary'} r-btn-sm`}
+            >
+              {ep.name}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {/* Formulaire */}
+      <Card title={`Formulaire: ${endpoint.name}`}>
+        <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
+          {endpoint.fields.length > 0 ? (
+            <div className="ds-grid-2">
+              {endpoint.fields.map(renderField)}
+            </div>
+          ) : (
+            <p className="r-card-desc">Cet endpoint ne nécessite pas de payload.</p>
+          )}
+          
+          <div className="flex gap-3 pt-4">
+            <Button type="submit" variant="primary" isLoading={loading}>
+              <span className="material-icons-round">api</span>
+              Appeler l'endpoint
+            </Button>
+            <Button type="button" variant="secondary" onClick={clearForm}>
+              <span className="material-icons-round">delete</span>
+              Effacer
+            </Button>
+          </div>
+        </form>
+      </Card>
+
+      {/* Résultats */}
+      {results[endpoint.id] && (
+        <Card title="Résultats">
+          <details className="r-accordion">
+            <summary className="r-accordion-trigger">
+              <span>Voir les données complètes</span>
+              <span className="material-icons-round r-accordion-chevron">expand_more</span>
+            </summary>
+            <div className="r-accordion-body">
+              <pre className="r-code-block">
+                {JSON.stringify(results[endpoint.id], null, 2)}
+              </pre>
+            </div>
+          </details>
+        </Card>
+      )}
+
+      {/* URL de l'endpoint */}
+      <Card title="URL de l'endpoint">
+        <code className="r-code-block">
+          {config.baseUrl.replace(/\/$/, '')}/{endpoint.path}
+        </code>
+      </Card>
+    </div>
+  );
+};
