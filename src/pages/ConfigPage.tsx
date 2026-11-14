@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
@@ -11,8 +11,8 @@ import { modelsToOptions } from '../utils/modelUtils';
 
 export const ConfigPage: React.FC = () => {
   const { config, setConfig, resetConfig, toggleTheme } = useConfig();
-  const { models, loading: modelsLoading, refreshModels } = useModels();
-  const { success } = useToast();
+  const { models, loading: modelsLoading, error: modelsError, refreshModels } = useModels();
+  const { success, error } = useToast();
   
   // Options des modèles avec les modèles disponibles
   const modelOptions = modelsToOptions(models);
@@ -26,26 +26,61 @@ export const ConfigPage: React.FC = () => {
   // État pour suivre si on est en train de recharger
   const [refreshing, setRefreshing] = useState(false);
   
-  const handleRefreshModels = async () => {
-    setRefreshing(true);
-    try {
-      await refreshModels();
-      success('Succès', 'Liste des modèles mise à jour');
-    } catch (err) {
-      // L'erreur est déjà gérée dans le contexte
-    } finally {
-      setRefreshing(false);
-    }
-  };
-  
   const [formData, setFormData] = useState({
     baseUrl: config.baseUrl,
     timeout: config.timeout,
     defaultModel: config.defaultModel || '',
   });
 
-  const handleFieldChange = (fieldName: string, value: string) => {
+  // Mettre à jour formData quand config change (ex: après un reset)
+  useEffect(() => {
+    setFormData({
+      baseUrl: config.baseUrl,
+      timeout: config.timeout,
+      defaultModel: config.defaultModel || '',
+    });
+  }, [config.baseUrl, config.timeout, config.defaultModel]);
+
+  // Synchroniser config.baseUrl quand formData.baseUrl change
+  // avec un léger délai pour éviter les appels trop fréquents
+  useEffect(() => {
+    // Ne pas synchroniser si l'URL est vide
+    if (!formData.baseUrl || formData.baseUrl.trim() === '') {
+      // Si l'URL est vide, s'assurer que config.baseUrl est aussi vide
+      if (config.baseUrl && config.baseUrl.trim() !== '') {
+        setConfig({ baseUrl: '' });
+      }
+      return;
+    }
+
+    // Mettre à jour config.baseUrl immédiatement pour que ModelsContext
+    // puisse charger les modèles
+    const timer = setTimeout(() => {
+      setConfig({ baseUrl: formData.baseUrl.replace(/\/$/, '') });
+    }, 500); // Délai de 500ms pour éviter les appels trop fréquents
+
+    return () => clearTimeout(timer);
+  }, [formData.baseUrl, config.baseUrl, setConfig]);
+
+  const handleFieldChange = useCallback((fieldName: string, value: string) => {
     setFormData(prev => ({ ...prev, [fieldName]: value }));
+  }, []);
+
+  const handleRefreshModels = async () => {
+    setRefreshing(true);
+    try {
+      await refreshModels();
+      if (models.length > 0) {
+        success('Succès', `${models.length} modèles chargés`);
+      } else {
+        error('Aucun modèle', 'Aucun modèle de type text-generation trouvé');
+      }
+    } catch (err) {
+      // L'erreur est déjà gérée dans le contexte
+      error('Erreur', modelsError || 'Impossible de charger les modèles');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleSave = () => {
@@ -59,22 +94,12 @@ export const ConfigPage: React.FC = () => {
 
   const handleReset = () => {
     resetConfig();
-    setFormData({
-      baseUrl: config.baseUrl,
-      timeout: config.timeout,
-      defaultModel: config.defaultModel || '',
-    });
     success('Succès', 'Configuration réinitialisée');
   };
 
   const clearLocalStorage = () => {
     localStorage.removeItem('albert-rag-config');
     resetConfig();
-    setFormData({
-      baseUrl: config.baseUrl,
-      timeout: config.timeout,
-      defaultModel: config.defaultModel || '',
-    });
     success('Succès', 'Configuration locale effacée');
   };
 
@@ -94,12 +119,23 @@ export const ConfigPage: React.FC = () => {
               onChange={(e) => handleFieldChange('baseUrl', e.target.value)}
               placeholder="http://localhost:5678"
             />
-            {modelsLoading && (
+            
+            {modelsLoading && formData.baseUrl && formData.baseUrl.trim() !== '' && (
               <div className="r-alert r-alert-info">
                 <span className="material-icons-round r-alert-icon">info</span>
                 <div className="r-alert-content">
                   <span className="r-alert-title">Chargement des modèles</span>
                   <p className="r-toast-msg">Récupération de la liste des modèles disponibles...</p>
+                </div>
+              </div>
+            )}
+            
+            {modelsError && formData.baseUrl && formData.baseUrl.trim() !== '' && (
+              <div className="r-alert r-alert-danger">
+                <span className="material-icons-round r-alert-icon">error</span>
+                <div className="r-alert-content">
+                  <span className="r-alert-title">Erreur</span>
+                  <p className="r-toast-msg">{modelsError}</p>
                 </div>
               </div>
             )}
@@ -120,9 +156,11 @@ export const ConfigPage: React.FC = () => {
                   value={formData.defaultModel}
                   onChange={(e) => handleFieldChange('defaultModel', e.target.value)}
                   disabled={modelsLoading}
-                  hint={!config.baseUrl || config.baseUrl.trim() === '' ? 
-                    'Configurez l\'URL de base pour charger les modèles disponibles' : 
-                    'Liste des modèles chargée depuis votre API Albert RAG'
+                  hint={!formData.baseUrl || formData.baseUrl.trim() === '' ? 
+                    'Configurez l\'URL de base pour charger les modèles disponibles' :
+                    models.length > 0 ?
+                      `${models.length} modèles de type text-generation chargés` :
+                      'Aucun modèle de type text-generation trouvé'
                   }
                 />
               </div>
@@ -130,8 +168,9 @@ export const ConfigPage: React.FC = () => {
                 type="button" 
                 variant="ghost" 
                 onClick={handleRefreshModels}
-                disabled={modelsLoading || refreshing}
+                disabled={modelsLoading || refreshing || !formData.baseUrl || formData.baseUrl.trim() === ''}
                 isLoading={refreshing}
+                className="flex-shrink-0"
               >
                 <span className="material-icons-round">refresh</span>
               </Button>
@@ -228,7 +267,7 @@ export const ConfigPage: React.FC = () => {
             <div className="r-list-item">
               <span className="material-icons-round r-list-item-icon">security</span>
               <div className="r-list-item-body">
-                <span className="r-list-item-title">Activez CORS</span>
+                <span className="r-list-item-title">Configurez les autorisations</span>
                 <span className="r-list-item-subtitle"><code>*</code></span>
               </div>
             </div>

@@ -12,16 +12,7 @@ export const useWebhook = () => {
   ) => {
     setLoading(true);
     try {
-      // En développement, si l'URL contient ammace.freeboxos.fr, utiliser le proxy
-      // pour éviter les problèmes CORS
-      let url = `${config.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
-      
-      // Vérifier si on est en développement et si l'URL contient ammace.freeboxos.fr
-      if (import.meta.env.DEV && config.baseUrl.includes('ammace.freeboxos.fr')) {
-        // Remplacer l'URL complète par le path du proxy
-        url = `/freebox-proxy/${endpoint.replace(/^\//, '')}`;
-        console.log(`[useWebhook] Using proxy: ${url}`);
-      }
+      const url = `${config.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
 
       const response = await fetch(url, {
         method,

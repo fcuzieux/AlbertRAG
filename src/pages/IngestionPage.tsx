@@ -2,16 +2,26 @@ import { useState, FormEvent } from 'react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
+import { Select } from '../components/Select';
 import { Textarea } from '../components/Textarea';
 import { useWebhook } from '../hooks/useWebhook';
 import { useToast } from '../contexts/ToastContext';
 import { useConfig } from '../contexts/ConfigContext';
+import { useCollections } from '../contexts/CollectionsContext';
+import { useUser } from '../contexts/UserContext';
 
 export const IngestionPage: React.FC = () => {
   const { config } = useConfig();
+  const { collections } = useCollections();
+  const { user } = useUser();
   const { callWebhook, loading } = useWebhook();
   const { success, error } = useToast();
   
+  // Filtrer les collections appartenant à l'utilisateur
+  const userCollections = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
+
   const [formData, setFormData] = useState({
     collection_id: '',
     source: '',
@@ -84,14 +94,30 @@ export const IngestionPage: React.FC = () => {
       {/* Formulaire d'ingestion */}
       <Card title="Formulaire d'ingestion">
         <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
-          <Input
-            label="ID Collection *"
-            type="number"
-            value={formData.collection_id}
-            onChange={(e) => handleFieldChange('collection_id', e.target.value)}
-            placeholder="12345"
-            required
-          />
+          {userCollections.length > 0 ? (
+            <Select
+              label="Collection *"
+              value={formData.collection_id}
+              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+              required
+              options={[
+                { value: '', label: 'Sélectionnez une collection' },
+                ...userCollections.map((collection) => ({
+                  value: collection.id.toString(),
+                  label: `${collection.name} (ID: ${collection.id})`
+                }))
+              ]}
+            />
+          ) : (
+            <Input
+              label="ID Collection *"
+              type="number"
+              value={formData.collection_id}
+              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+              placeholder="12345"
+              required
+            />
+          )}
           
           <Input
             label="Source"

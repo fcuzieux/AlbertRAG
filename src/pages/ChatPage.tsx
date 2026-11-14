@@ -1,4 +1,5 @@
 import { useState, FormEvent } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
@@ -8,14 +9,23 @@ import { useWebhook } from '../hooks/useWebhook';
 import { useToast } from '../contexts/ToastContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useModels } from '../contexts/ModelsContext';
+import { useCollections } from '../contexts/CollectionsContext';
+import { useUser } from '../contexts/UserContext';
 import { modelsToOptions } from '../utils/modelUtils';
 
 export const ChatPage: React.FC = () => {
   const { config } = useConfig();
   const { models, loading: modelsLoading } = useModels();
+  const { collections } = useCollections();
+  const { user } = useUser();
   const { callWebhook, loading } = useWebhook();
   const { success, error } = useToast();
   
+  // Filtrer les collections appartenant à l'utilisateur
+  const userCollections = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
+
   // Options des modèles avec les modèles disponibles
   const modelOptions = modelsToOptions(models);
   
@@ -113,14 +123,30 @@ export const ChatPage: React.FC = () => {
       <Card title="Paramètres RAG">
         <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
           <div className="ds-grid-3">
-            <Input
-              label="ID Collection *"
-              type="number"
-              value={formData.collection_id}
-              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
-              placeholder="12345"
-              required
-            />
+            {userCollections.length > 0 ? (
+              <Select
+                label="Collection *"
+                value={formData.collection_id}
+                onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+                required
+                options={[
+                  { value: '', label: 'Sélectionnez une collection' },
+                  ...userCollections.map((collection) => ({
+                    value: collection.id.toString(),
+                    label: `${collection.name} (ID: ${collection.id})`
+                  }))
+                ]}
+              />
+            ) : (
+              <Input
+                label="ID Collection *"
+                type="number"
+                value={formData.collection_id}
+                onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+                placeholder="12345"
+                required
+              />
+            )}
             <Select
               label="Modèle"
               options={modelOptions}
@@ -195,9 +221,11 @@ export const ChatPage: React.FC = () => {
       {result && (
         <Card title="Réponse">
           <div className="r-card" style={{ background: 'var(--r-surface-alt)' }}>
-            <p className="r-card-desc whitespace-pre-wrap">
-              {result.choices?.[0]?.message?.content || 'Pas de réponse'}
-            </p>
+            <div className="r-markdown">
+              <ReactMarkdown>
+                {result.choices?.[0]?.message?.content || 'Pas de réponse'}
+              </ReactMarkdown>
+            </div>
           </div>
           
           <div className="ds-grid-3 mt-4">

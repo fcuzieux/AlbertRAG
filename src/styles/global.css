@@ -130,6 +130,35 @@ button:disabled {
   color: var(--r-text-heading);
 }
 
+/* User info in navbar */
+.navbar-brand-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Collections table with scroll */
+.collections-table-container {
+  max-height: 500px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.navbar-user-info {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+}
+
+.navbar-user-name,
+.navbar-user-id,
+.navbar-user-org {
+  font-size: 11px;
+  color: var(--r-text-muted);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
 .navbar-nav {
   display: flex;
   align-items: center;
@@ -227,6 +256,31 @@ button:disabled {
 .max-w-lg { max-width: 640px; }
 .max-w-xl { max-width: 800px; }
 
+/* Endpoint buttons container - responsive */
+.endpoint-buttons-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.endpoint-buttons-container .r-btn {
+  flex-shrink: 0;
+  min-width: fit-content;
+}
+
+/* Responsive for endpoint buttons */
+@media (max-width: 768px) {
+  .endpoint-buttons-container {
+    gap: 6px;
+  }
+  
+  .endpoint-buttons-container .r-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .navbar-nav {
@@ -241,6 +295,259 @@ button:disabled {
   .ds-grid-3 {
     grid-template-columns: 1fr;
   }
+}
+
+/* ======================================================================
+   STYLES POUR LES TABLEAUX
+   ====================================================================== */
+
+.r-table-container {
+  overflow-x: auto;
+}
+
+.r-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.r-table th,
+.r-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--r-border);
+}
+
+.r-table th {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--r-text-muted);
+  background: var(--r-surface-alt);
+  white-space: nowrap;
+}
+
+.r-table td {
+  color: var(--r-text-body);
+}
+
+.r-table td code {
+  font-family: var(--r-font-mono);
+  font-size: 13px;
+  background: var(--r-surface-alt);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.r-table tr:hover {
+  background: var(--r-surface-alt);
+}
+
+.r-table-row-selected {
+  background: var(--r-primary-light) !important;
+}
+
+.r-table-row-selected:hover {
+  background: var(--r-primary-light) !important;
+}
+
+.r-table-cell-name {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.r-table-cell-desc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.r-table-empty {
+  text-align: center;
+  color: var(--r-text-muted);
+  padding: 32px 16px;
+  font-style: italic;
+}
+
+/* ======================================================================
+   STYLES POUR LES BADGES
+   ====================================================================== */
+
+.r-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  border-radius: 9999px;
+  letter-spacing: 0.02em;
+}
+
+.r-badge-primary {
+  background: var(--r-primary-light);
+  color: var(--r-primary);
+}
+
+.r-badge-secondary {
+  background: var(--r-surface-alt);
+  color: var(--r-text-muted);
+}
+
+.r-badge-success {
+  background: var(--r-success-light);
+  color: var(--r-success);
+}
+
+.r-badge-warning {
+  background: var(--r-warning-light);
+  color: var(--r-warning);
+}
+
+.r-badge-danger {
+  background: var(--r-danger-light);
+  color: var(--r-danger);
+}
+
+.r-badge-info {
+  background: var(--r-info-light);
+  color: var(--r-info);
+}
+
+/* ======================================================================
+   STYLES POUR LE MARKDOWN (réponses Chat RAG)
+   ====================================================================== */
+
+.r-markdown {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--r-text-body);
+}
+
+.r-markdown p {
+  margin: 16px 0;
+}
+
+.r-markdown p:first-child {
+  margin-top: 0;
+}
+
+.r-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.r-markdown h1,
+.r-markdown h2,
+.r-markdown h3,
+.r-markdown h4,
+.r-markdown h5,
+.r-markdown h6 {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  color: var(--r-text-heading);
+  font-weight: 700;
+}
+
+.r-markdown h1 { font-size: 1.8rem; }
+.r-markdown h2 { font-size: 1.5rem; }
+.r-markdown h3 { font-size: 1.3rem; }
+.r-markdown h4 { font-size: 1.1rem; }
+.r-markdown h5 { font-size: 1rem; }
+.r-markdown h6 { font-size: 0.9rem; }
+
+/* Styles pour les tableaux */
+.r-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 0.95rem;
+}
+
+.r-markdown th,
+.r-markdown td {
+  padding: 10px 12px;
+  border: 1px solid var(--r-border);
+  text-align: left;
+}
+
+.r-markdown th {
+  background: var(--r-surface-alt);
+  font-weight: 700;
+  color: var(--r-text-heading);
+}
+
+.r-markdown tr:nth-child(even) {
+  background: var(--r-surface-alt);
+}
+
+.r-markdown ul,
+.r-markdown ol {
+  margin: 16px 0;
+  padding-left: 2em;
+}
+
+.r-markdown li {
+  margin: 8px 0;
+}
+
+.r-markdown strong,
+.r-markdown b {
+  font-weight: 700;
+}
+
+.r-markdown em,
+.r-markdown i {
+  font-style: italic;
+}
+
+.r-markdown code {
+  font-family: var(--r-font-mono);
+  font-size: 0.9em;
+  background: var(--r-surface-alt);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.r-markdown pre {
+  font-family: var(--r-font-mono);
+  font-size: 0.9em;
+  background: var(--r-surface-alt);
+  padding: 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.r-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.r-markdown blockquote {
+  border-left: 4px solid var(--r-primary);
+  padding-left: 16px;
+  margin: 16px 0;
+  color: var(--r-text-muted);
+  font-style: italic;
+}
+
+.r-markdown a {
+  color: var(--r-primary);
+  text-decoration: underline;
+}
+
+.r-markdown a:hover {
+  color: var(--r-primary-hover);
+}
+
+.r-markdown hr {
+  border: none;
+  border-top: 1px solid var(--r-border);
+  margin: 24px 0;
 }
 
 /* ======================================================================

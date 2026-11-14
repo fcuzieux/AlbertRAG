@@ -19,6 +19,12 @@ const API_ENDPOINTS = [
     { name: 'description', type: 'string', label: 'Description', placeholder: 'Description optionnelle' },
     { name: 'visibility', type: 'select', label: 'Visibilité', options: [{ value: 'private', label: 'Privée' }, { value: 'public', label: 'Publique' }] },
   ]},
+  { id: 'collections-update', name: 'Mettre à jour une collection', path: 'albert-rag-collections-update', fields: [
+    { name: 'collection_id', type: 'number', label: 'ID Collection', required: true, placeholder: '12345' },
+    { name: 'name', type: 'string', label: 'Nom', placeholder: 'Nouveau nom' },
+    { name: 'description', type: 'string', label: 'Description', placeholder: 'Nouvelle description' },
+    { name: 'visibility', type: 'select', label: 'Visibilité', options: [{ value: 'private', label: 'Privée' }, { value: 'public', label: 'Publique' }] },
+  ]},
   { id: 'collections-delete', name: 'Supprimer une collection', path: 'albert-rag-collections-delete', fields: [
     { name: 'collection_id', type: 'number', label: 'ID Collection', required: true, placeholder: '12345' },
   ]},
@@ -115,7 +121,7 @@ export const ApiPage: React.FC = () => {
 
       {/* Sélection de l'endpoint */}
       <Card title="Sélectionner un endpoint">
-        <div className="flex flex-wrap gap-2">
+        <div className="ds-row endpoint-buttons-container">
           {API_ENDPOINTS.map(ep => (
             <button
               key={ep.id}

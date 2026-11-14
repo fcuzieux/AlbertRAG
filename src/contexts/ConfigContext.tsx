@@ -3,9 +3,7 @@ import { AppConfig } from '../types';
 
 const DEFAULT_CONFIG: AppConfig = {
   theme: 'light',
-  // URL relative pour le proxy Vite (en développement)
-  // En production, l'utilisateur devra configurer l'URL complète
-  baseUrl: '/freebox-proxy',
+  baseUrl: '',
   timeout: 30000,
 };
 
