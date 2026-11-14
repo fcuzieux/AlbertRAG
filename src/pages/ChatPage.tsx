@@ -44,9 +44,18 @@ export const ChatPage: React.FC = () => {
   });
   
   const [result, setResult] = useState<any>(null);
+  const [isThinking, setIsThinking] = useState(false);
 
   const handleFieldChange = (fieldName: string, value: string | number) => {
     setFormData(prev => ({ ...prev, [fieldName]: value }));
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      const submitEvent = { preventDefault: () => {} } as FormEvent<HTMLFormElement>;
+      handleSubmit(submitEvent);
+    }
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -60,6 +69,7 @@ export const ChatPage: React.FC = () => {
       return;
     }
 
+    setIsThinking(true);
     try {
       const payload = {
         collection_id: Number(formData.collection_id),
@@ -83,6 +93,8 @@ export const ChatPage: React.FC = () => {
       }
     } catch (err) {
       error('Erreur', 'Une erreur est survenue');
+    } finally {
+      setIsThinking(false);
     }
   };
 
@@ -189,13 +201,14 @@ export const ChatPage: React.FC = () => {
             label="Votre question *"
             value={formData.user_message}
             onChange={(e) => handleFieldChange('user_message', e.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder="Posez votre question..."
             rows={4}
             required
           />
           
-          <div className="flex gap-3 pt-4">
-            <Button type="submit" variant="primary" isLoading={loading}>
+          <div className="flex gap-3 pt-4 items-center">
+            <Button type="submit" variant="primary" isLoading={loading || isThinking}>
               <span className="material-icons-round">send</span>
               Envoyer
             </Button>
@@ -203,6 +216,12 @@ export const ChatPage: React.FC = () => {
               <span className="material-icons-round">delete</span>
               Effacer
             </Button>
+            {isThinking && (
+              <span className="flex items-center gap-2 text-muted">
+                <span className="material-icons-round animate-spin">hourglass_empty</span>
+                Réflexion...
+              </span>
+            )}
           </div>
         </form>
       </Card>
