@@ -562,6 +562,23 @@ html {
 }
 
 /* ======================================================================
+   STYLES POUR LE CHAT RAG
+   ====================================================================== */
+
+/* Conteneur de la réponse avec scroll */
+.chat-response-container {
+  max-height: 500px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+  padding-right: 8px;
+}
+
+/* Assurer que le markdown dans la réponse a une largeur correcte */
+.chat-response-container .r-markdown {
+  max-width: 100%;
+}
+
+/* ======================================================================
    STYLES POUR L'UPLOAD DE FICHIERS
    ====================================================================== */
 

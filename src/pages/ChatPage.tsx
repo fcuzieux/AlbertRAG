@@ -248,11 +248,13 @@ export const ChatPage: React.FC = () => {
       {/* Résultat */}
       {result && (
         <Card title="Réponse">
-          <div className="r-card" style={{ background: 'var(--r-surface-alt)' }}>
-            <div className="r-markdown">
-              <ReactMarkdown>
-                {result.choices?.[0]?.message?.content || 'Pas de réponse'}
-              </ReactMarkdown>
+          <div className="chat-response-container">
+            <div className="r-card" style={{ background: 'var(--r-surface-alt)' }}>
+              <div className="r-markdown">
+                <ReactMarkdown>
+                  {result.choices?.[0]?.message?.content || 'Pas de réponse'}
+                </ReactMarkdown>
+              </div>
             </div>
           </div>
           
