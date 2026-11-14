@@ -94,30 +94,20 @@ export const IngestionPage: React.FC = () => {
       {/* Formulaire d'ingestion */}
       <Card title="Formulaire d'ingestion">
         <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
-          {userCollections.length > 0 ? (
-            <Select
-              label="Collection *"
-              value={formData.collection_id}
-              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
-              required
-              options={[
-                { value: '', label: 'Sélectionnez une collection' },
-                ...userCollections.map((collection) => ({
-                  value: collection.id.toString(),
-                  label: `${collection.name} (ID: ${collection.id})`
-                }))
-              ]}
-            />
-          ) : (
-            <Input
-              label="ID Collection *"
-              type="number"
-              value={formData.collection_id}
-              onChange={(e) => handleFieldChange('collection_id', e.target.value)}
-              placeholder="12345"
-              required
-            />
-          )}
+          <Select
+            label="Collection *"
+            value={formData.collection_id}
+            onChange={(e) => handleFieldChange('collection_id', e.target.value)}
+            required
+            disabled={userCollections.length === 0}
+            options={[
+              { value: '', label: userCollections.length === 0 ? 'Aucune collection disponible' : 'Sélectionnez une collection' },
+              ...userCollections.map((collection) => ({
+                value: collection.id.toString(),
+                label: `${collection.name} (ID: ${collection.id})`
+              }))
+            ]}
+          />
           
           <Input
             label="Source"

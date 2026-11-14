@@ -1,4 +1,4 @@
-import { useState, FormEvent, ChangeEvent } from 'react';
+import { useState, FormEvent, ChangeEvent, DragEvent } from 'react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
@@ -8,133 +8,219 @@ import { useConfig } from '../contexts/ConfigContext';
 import { useCollections } from '../contexts/CollectionsContext';
 import { useUser } from '../contexts/UserContext';
 
+// Type pour un fichier avec son nom personnalisé
+interface UploadFile {
+  file: File;
+  documentName: string;
+}
+
 export const UploadPage: React.FC = () => {
   const { config } = useConfig();
   const { collections, fetchCollections } = useCollections();
   const { user } = useUser();
   const { success, error: showError } = useToast();
 
+  // Filtrer les collections appartenant à l'utilisateur
+  const userCollections = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
+
   const [formData, setFormData] = useState({
-    file: null as File | null,
     collection_id: '',
-    name: '',
     metadata: '',
     chunk_size: '',
     chunk_overlap: '',
     chunk_min_size: '',
   });
 
+  const [files, setFiles] = useState<UploadFile[]>([]);
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
-  // Filtrer les collections appartenant à l'utilisateur
-  const userCollections = collections.filter(
-    (collection) => user && collection.owner === user.id
-  );
+  // Helper pour extraire le nom sans extension
+  const getNameWithoutExtension = (filename: string): string => {
+    const lastDot = filename.lastIndexOf('.');
+    return lastDot > 0 ? filename.substring(0, lastDot) : filename;
+  };
 
   const handleFieldChange = (fieldName: string, value: string) => {
     setFormData(prev => ({ ...prev, [fieldName]: value }));
   };
 
+  // Gestion de la sélection de fichiers
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      setFormData(prev => ({ ...prev, file: e.target.files![0] }));
+      const newFiles = Array.from(e.target.files).map(file => ({
+        file,
+        documentName: getNameWithoutExtension(file.name)
+      }));
+      setFiles(prev => [...prev, ...newFiles]);
     }
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  // Gestion du drag & drop
+  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
 
-    if (!formData.file) {
-      showError('Erreur', 'Le fichier est requis');
-      return;
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const newFiles = Array.from(e.dataTransfer.files).map(file => ({
+        file,
+        documentName: getNameWithoutExtension(file.name)
+      }));
+      setFiles(prev => [...prev, ...newFiles]);
     }
+  };
 
-    if (!formData.collection_id) {
-      showError('Erreur', 'L\'ID de la collection est requis');
-      return;
+  // Mise à jour du nom du document pour un fichier
+  const handleDocumentNameChange = (index: number, newName: string) => {
+    setFiles(prev => {
+      const newFiles = [...prev];
+      newFiles[index].documentName = newName;
+      return newFiles;
+    });
+  };
+
+  // Suppression d'un fichier de la liste
+  const removeFile = (index: number) => {
+    setFiles(prev => {
+      const newFiles = [...prev];
+      newFiles.splice(index, 1);
+      return newFiles;
+    });
+  };
+
+  // Upload d'un seul fichier
+  const uploadSingleFile = async (uploadFile: UploadFile) => {
+    if (!config.baseUrl || config.baseUrl.trim() === '') {
+      throw new Error('URL de base non configurée');
     }
 
     // Vérifier l'extension du fichier
     const allowedExtensions = ['.pdf', '.html', '.htm', '.md', '.markdown', '.txt', '.text'];
-    const fileName = formData.file.name.toLowerCase();
+    const fileName = uploadFile.file.name.toLowerCase();
     const hasValidExtension = allowedExtensions.some(ext => fileName.endsWith(ext));
 
     if (!hasValidExtension) {
-      showError('Erreur', `Extension non acceptée. Formats acceptés : ${allowedExtensions.join(', ')}`);
-      return;
+      throw new Error(`Extension non acceptée : ${uploadFile.file.name}. Formats acceptés : ${allowedExtensions.join(', ')}`);
     }
 
     // Vérifier la taille du fichier (max 20 Mo)
-    if (formData.file.size > 20 * 1024 * 1024) {
-      showError('Erreur', 'Fichier trop volumineux (max 20 Mo)');
+    if (uploadFile.file.size > 20 * 1024 * 1024) {
+      throw new Error(`Fichier trop volumineux : ${uploadFile.file.name} (${Math.round(uploadFile.file.size / 1024 / 1024)} Mo, max 20 Mo)`);
+    }
+
+    if (!formData.collection_id) {
+      throw new Error('Aucune collection sélectionnée');
+    }
+
+    const formDataToSend = new FormData();
+    formDataToSend.append('file', uploadFile.file);
+    formDataToSend.append('collection_id', String(formData.collection_id));
+    
+    if (uploadFile.documentName) {
+      formDataToSend.append('name', uploadFile.documentName);
+    }
+    
+    if (formData.metadata) {
+      formDataToSend.append('metadata', formData.metadata);
+    }
+    
+    if (formData.chunk_size) {
+      formDataToSend.append('chunk_size', formData.chunk_size);
+    }
+    
+    if (formData.chunk_overlap) {
+      formDataToSend.append('chunk_overlap', formData.chunk_overlap);
+    }
+    
+    if (formData.chunk_min_size) {
+      formDataToSend.append('chunk_min_size', formData.chunk_min_size);
+    }
+
+    const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      body: formDataToSend,
+      signal: AbortSignal.timeout(config.timeout),
+    });
+
+    return await response.json();
+  };
+
+  // Upload de tous les fichiers
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (files.length === 0) {
+      showError('Erreur', 'Aucun fichier sélectionné');
+      return;
+    }
+
+    if (!formData.collection_id) {
+      showError('Erreur', 'La collection est requise');
       return;
     }
 
     setLoading(true);
+    const results: any[] = [];
+    let hasError = false;
+
     try {
-      const formDataToSend = new FormData();
-      
-      // Ajouter le fichier
-      formDataToSend.append('file', formData.file);
-      
-      // Ajouter les autres champs
-      formDataToSend.append('collection_id', String(formData.collection_id));
-      
-      if (formData.name) {
-        formDataToSend.append('name', formData.name);
-      }
-      
-      if (formData.metadata) {
-        formDataToSend.append('metadata', formData.metadata);
-      }
-      
-      if (formData.chunk_size) {
-        formDataToSend.append('chunk_size', formData.chunk_size);
-      }
-      
-      if (formData.chunk_overlap) {
-        formDataToSend.append('chunk_overlap', formData.chunk_overlap);
-      }
-      
-      if (formData.chunk_min_size) {
-        formDataToSend.append('chunk_min_size', formData.chunk_min_size);
+      for (const uploadFile of files) {
+        try {
+          const result = await uploadSingleFile(uploadFile);
+          
+          if (!result.success) {
+            throw new Error(result.error || 'Échec de l\'upload');
+          }
+          
+          results.push(result);
+          success('Succès', `Fichier "${uploadFile.file.name}" uploadé avec succès`);
+        } catch (err) {
+          console.error('Failed to upload file:', err);
+          const errorMessage = err instanceof Error ? err.message : 'Échec de l\'upload';
+          showError('Erreur', `"${uploadFile.file.name}": ${errorMessage}`);
+          hasError = true;
+        }
       }
 
-      const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
-      
-      const response = await fetch(url, {
-        method: 'POST',
-        body: formDataToSend,
-        signal: AbortSignal.timeout(config.timeout),
-      });
-
-      const resultData = await response.json();
-
-      if (!response.ok) {
-        throw new Error(resultData.error || 'Échec de l\'upload du fichier');
+      if (!hasError && results.length > 0) {
+        setResult(results);
+        // Réinitialiser les fichiers
+        setFiles([]);
+        // Rafraîchir les collections
+        await fetchCollections();
       }
-
-      setResult(resultData);
-      success('Succès', 'Fichier uploadé avec succès');
-      
-      // Rafraîchir les collections pour voir le nouveau document
-      await fetchCollections();
-      
-    } catch (err) {
-      console.error('Failed to upload file:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Échec de l\'upload du fichier';
-      showError('Erreur', errorMessage);
     } finally {
       setLoading(false);
     }
   };
 
   const clearForm = () => {
+    setFiles([]);
     setFormData({
-      file: null,
       collection_id: '',
-      name: '',
       metadata: '',
       chunk_size: '',
       chunk_overlap: '',
@@ -150,7 +236,7 @@ export const UploadPage: React.FC = () => {
       <div className="page-header">
         <h1 className="ds-page-title">Upload de fichier</h1>
         <p className="r-card-desc">
-          Recevoir un fichier, l'envoyer à Albert pour découpage en chunks et vectorisation.
+          Recevoir un ou plusieurs fichiers, les envoyer à Albert pour découpage en chunks et vectorisation.
         </p>
       </div>
 
@@ -165,13 +251,13 @@ export const UploadPage: React.FC = () => {
           {/* Informations */}
           <Card title="Informations">
             <p className="r-card-desc mb-4">
-              Upload d'un fichier vers Albert pour découpage automatique en chunks et vectorisation.
+              Upload de fichiers vers Albert pour découpage automatique en chunks et vectorisation.
             </p>
             <p className="r-card-desc mb-4">
               <strong>Formats acceptés :</strong> .pdf, .html, .htm, .md, .markdown, .txt, .text
             </p>
             <p className="r-card-desc mb-4">
-              <strong>Taille maximale :</strong> 20 Mo
+              <strong>Taille maximale par fichier :</strong> 20 Mo
             </p>
             <code className="r-code-block">
               {config.baseUrl.replace(/\/$/, '')}/albert-upload-file
@@ -179,7 +265,7 @@ export const UploadPage: React.FC = () => {
           </Card>
 
           {/* Formulaire d'upload */}
-          <Card title="Upload un fichier">
+          <Card title="Upload des fichiers">
             <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
               {/* Sélection de collection */}
               {userCollections.length > 0 ? (
@@ -202,33 +288,91 @@ export const UploadPage: React.FC = () => {
                 </p>
               )}
 
-              {/* Sélection de fichier */}
-              <div className="ds-col">
-                <label className="r-input-label">Fichier *</label>
+              {/* Zone de drag & drop / sélection de fichiers */}
+              <div
+                className="file-drop-zone"
+                onDragEnter={handleDragEnter}
+                onDragLeave={handleDragLeave}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+              >
                 <input
                   type="file"
+                  id="file-input"
                   onChange={handleFileChange}
                   accept=".pdf,.html,.htm,.md,.markdown,.txt,.text"
-                  required
-                  className="r-input"
-                  style={{ display: 'block', width: '100%' }}
+                  multiple
+                  style={{ display: 'none' }}
                 />
-                {formData.file && (
-                  <p className="r-card-desc" style={{ marginTop: '8px', fontSize: '13px' }}>
-                    Fichier sélectionné : {formData.file.name} ({Math.round(formData.file.size / 1024)} Ko)
-                  </p>
-                )}
+                <label htmlFor="file-input" className="file-drop-label">
+                  <div className="file-drop-icon">
+                    <span className="material-icons-round">cloud_upload</span>
+                  </div>
+                  <div className="file-drop-text">
+                    {isDragging ? (
+                      <>
+                        <strong>Déposez les fichiers ici</strong>
+                        <p style={{ marginTop: '4px', fontSize: '13px' }}>Glissez-déposez ou cliquez pour sélectionner</p>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Glissez-déposez des fichiers ici</strong>
+                        <p style={{ marginTop: '4px', fontSize: '13px' }}>ou cliquez pour sélectionner</p>
+                      </>
+                    )}
+                  </div>
+                </label>
               </div>
 
-              {/* Nom du document */}
-              <Input
-                label="Nom du document"
-                value={formData.name}
-                onChange={(e) => handleFieldChange('name', e.target.value)}
-                placeholder="Nom du document (optionnel, par défaut : nom du fichier)"
-              />
+              {/* Liste des fichiers sélectionnés */}
+              {files.length > 0 && (
+                <Card title={`Fichiers sélectionnés (${files.length})`} className="mt-4">
+                  <div className="file-list-container">
+                    <table className="r-table file-list-table">
+                      <thead>
+                        <tr>
+                          <th>Nom du fichier</th>
+                          <th>Nom du document</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {files.map((uploadFile, index) => (
+                          <tr key={index}>
+                            <td>
+                              <code>{uploadFile.file.name}</code>
+                              <div style={{ fontSize: '11px', color: 'var(--r-text-muted)' }}>
+                                {Math.round(uploadFile.file.size / 1024)} Ko
+                              </div>
+                            </td>
+                            <td>
+                              <Input
+                                value={uploadFile.documentName}
+                                onChange={(e) => handleDocumentNameChange(index, e.target.value)}
+                                className="r-input"
+                                style={{ width: '100%' }}
+                                placeholder="Nom du document"
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => removeFile(index)}
+                                className="r-btn r-btn-sm r-btn-danger r-btn-icon"
+                                title="Supprimer"
+                              >
+                                <span className="material-icons-round">delete</span>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              )}
 
-              {/* Metadata */}
+              {/* Paramètres optionnels */}
               <Input
                 label="Metadata (JSON)"
                 value={formData.metadata}
@@ -236,7 +380,6 @@ export const UploadPage: React.FC = () => {
                 placeholder='{"source":"mon-site"}'
               />
 
-              {/* Paramètres de chunking */}
               <div className="ds-grid-3" style={{ gap: '12px' }}>
                 <Input
                   label="Taille des chunks"
@@ -262,9 +405,9 @@ export const UploadPage: React.FC = () => {
               </div>
 
               <div className="flex gap-3 pt-4">
-                <Button type="submit" variant="primary" isLoading={loading} disabled={!isConfigValid || userCollections.length === 0}>
+                <Button type="submit" variant="primary" isLoading={loading} disabled={!isConfigValid || userCollections.length === 0 || files.length === 0}>
                   <span className="material-icons-round">upload</span>
-                  Upload le fichier
+                  Upload les fichiers ({files.length})
                 </Button>
                 <Button type="button" variant="secondary" onClick={clearForm}>
                   <span className="material-icons-round">delete</span>

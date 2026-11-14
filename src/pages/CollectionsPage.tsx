@@ -357,7 +357,7 @@ export const CollectionsPage: React.FC = () => {
                             <td>
                               <code>{collection.id}</code>
                             </td>
-                            <td className="r-table-cell-name" onClick={(e) => { e.stopPropagation(); if (user && collection.owner === user.id) startEditing(collection); }} style={{ cursor: user && collection.owner === user.id ? 'pointer' : 'default', minWidth: '300px', width: '35%' }}>
+                            <td className="r-table-cell-name" style={{ cursor: user && collection.owner === user.id ? 'pointer' : 'default', minWidth: '300px', width: '35%' }}>
                               {editingId === collection.id ? (
                                 <div style={{ minWidth: '250px', whiteSpace: 'normal' }}>
                                   <input
@@ -381,9 +381,18 @@ export const CollectionsPage: React.FC = () => {
                                 </div>
                               ) : (
                                 <>
-                                  <strong>{collection.name}</strong>
+                                  <strong 
+                                    onClick={(e) => { e.stopPropagation(); if (user && collection.owner === user.id) startEditing(collection); }}
+                                    style={{ display: 'block', cursor: user && collection.owner === user.id ? 'pointer' : 'default' }}
+                                  >
+                                    {collection.name}
+                                  </strong>
                                   {collection.description && (
-                                    <div className="r-table-cell-desc" style={{ fontSize: '12px', color: 'var(--r-text-muted)' }}>
+                                    <div 
+                                      className="r-table-cell-desc" 
+                                      onClick={(e) => { e.stopPropagation(); if (user && collection.owner === user.id) startEditing(collection); }}
+                                      style={{ fontSize: '12px', color: 'var(--r-text-muted)', cursor: user && collection.owner === user.id ? 'pointer' : 'default' }}
+                                    >
                                       {collection.description}
                                     </div>
                                   )}
@@ -504,9 +513,8 @@ export const CollectionsPage: React.FC = () => {
                 <Card title="Ajouter un document" className="mb-4">
                   <form onSubmit={handleAddDocument} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
                     <Input
-                      label="ID Collection"
-                      type="number"
-                      value={selectedCollection.id}
+                      label="Collection"
+                      value={`${selectedCollection.name} (ID: ${selectedCollection.id})`}
                       readOnly
                       className="r-input"
                     />

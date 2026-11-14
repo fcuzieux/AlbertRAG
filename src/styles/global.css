@@ -560,3 +560,93 @@ button:disabled {
 html {
   transition: background-color var(--r-transition), color var(--r-transition);
 }
+
+/* ======================================================================
+   STYLES POUR L'UPLOAD DE FICHIERS
+   ====================================================================== */
+
+/* Zone de drop */
+.file-drop-zone {
+  width: 100%;
+  min-height: 120px;
+  border: 2px dashed var(--r-border);
+  border-radius: var(--r-radius-md);
+  background: var(--r-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--r-transition-fast);
+}
+
+.file-drop-zone:hover {
+  border-color: var(--r-primary);
+  background: var(--r-primary-light);
+}
+
+.file-drop-zone.dragging {
+  border-color: var(--r-primary);
+  background: var(--r-primary-light);
+}
+
+.file-drop-label {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.file-drop-icon {
+  color: var(--r-primary);
+}
+
+.file-drop-icon span {
+  font-size: 32px;
+}
+
+.file-drop-text strong {
+  font-size: 1rem;
+  color: var(--r-text-heading);
+}
+
+.file-drop-text p {
+  color: var(--r-text-muted);
+}
+
+/* Liste des fichiers */
+.file-list-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.file-list-table {
+  min-width: 500px;
+}
+
+.file-list-table td {
+  vertical-align: middle;
+}
+
+.file-list-table td:last-child {
+  white-space: nowrap;
+  width: 1%;
+}
+
+/* ======================================================================
+   STYLES POUR LES INPUTS ÉDITABLES DANS LES TABLEAUX
+   ====================================================================== */
+
+.editable-input {
+  width: 100%;
+  min-width: 150px;
+}
+
+.editable-input input {
+  width: 100%;
+}
