@@ -41,6 +41,40 @@ export const CollectionsPage: React.FC = () => {
     content: '',
   });
   const [addDocumentLoading, setAddDocumentLoading] = useState(false);
+  
+  // State for file upload
+  interface UploadFile {
+    file: File;
+    documentName: string;
+  }
+  const [addDocumentFile, setAddDocumentFile] = useState<UploadFile | null>(null);
+  
+  // Helper pour extraire le nom sans extension
+  const getNameWithoutExtension = (filename: string): string => {
+    const lastDot = filename.lastIndexOf('.');
+    return lastDot > 0 ? filename.substring(0, lastDot) : filename;
+  };
+  
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0 && files[0]) {
+      const file: File = files[0];
+      setAddDocumentFile({
+        file,
+        documentName: getNameWithoutExtension(file.name)
+      });
+    }
+  };
+  
+  const handleFileDrop = (files: FileList) => {
+    if (files.length > 0 && files[0]) {
+      const file: File = files[0];
+      setAddDocumentFile({
+        file,
+        documentName: getNameWithoutExtension(file.name)
+      });
+    }
+  };
 
   // State for inline editing
   const { callWebhook } = useWebhook();
@@ -245,35 +279,68 @@ export const CollectionsPage: React.FC = () => {
       return;
     }
 
-    if (!addDocumentFormData.content) {
-      showError('Erreur', 'Le champ Contenu est requis');
+    if (!addDocumentFile) {
+      showError('Erreur', 'Aucun fichier sélectionné');
+      return;
+    }
+
+    if (!config.baseUrl || config.baseUrl.trim() === '') {
+      showError('Erreur', 'URL de base non configurée');
       return;
     }
 
     setAddDocumentLoading(true);
 
     try {
-      const payload = {
-        collection_id: selectedCollection.id,
-        source: addDocumentFormData.source || 'document',
-        content: addDocumentFormData.content
-      };
+      // Validation du fichier
+      const allowedExtensions = ['.pdf', '.html', '.htm', '.md', '.markdown', '.txt', '.text'];
+      const fileName = addDocumentFile.file.name.toLowerCase();
+      const hasValidExtension = allowedExtensions.some(ext => fileName.endsWith(ext));
 
-      const result = await callWebhook('albert-rag-ingest', payload);
-
-      if (result.error) {
-        throw new Error(result.error);
+      if (!hasValidExtension) {
+        throw new Error(`Extension non acceptée : ${addDocumentFile.file.name}. Formats acceptés : ${allowedExtensions.join(', ')}`);
       }
 
-      success('Succès', 'Document ajouté avec succès');
+      if (addDocumentFile.file.size > 20 * 1024 * 1024) {
+        throw new Error(`Fichier trop volumineux : ${addDocumentFile.file.name} (${Math.round(addDocumentFile.file.size / 1024 / 1024)} Mo, max 20 Mo)`);
+      }
+
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', addDocumentFile.file);
+      formDataToSend.append('collection_id', String(selectedCollection.id));
+      
+      if (addDocumentFile.documentName) {
+        formDataToSend.append('name', addDocumentFile.documentName);
+      }
+      
+      if (addDocumentFormData.source) {
+        formDataToSend.append('metadata', addDocumentFormData.source);
+      }
+
+      const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        body: formDataToSend,
+        signal: AbortSignal.timeout(config.timeout),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Échec de l\'upload du fichier');
+      }
+
+      success('Succès', 'Document uploadé avec succès');
       // Réinitialiser le formulaire et masquer
+      setAddDocumentFile(null);
       setAddDocumentFormData({ source: '', content: '' });
       setShowAddDocumentForm(false);
       // Rafraîchir les documents
       await fetchDocuments(selectedCollection.id);
     } catch (err) {
-      console.error('Failed to add document:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Failed to add document';
+      console.error('Failed to upload document:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to upload document';
       showError('Erreur', errorMessage);
     } finally {
       setAddDocumentLoading(false);
@@ -282,6 +349,7 @@ export const CollectionsPage: React.FC = () => {
 
   const clearAddDocumentForm = () => {
     setAddDocumentFormData({ source: '', content: '' });
+    setAddDocumentFile(null);
     setShowAddDocumentForm(false);
   };
 
@@ -508,7 +576,7 @@ export const CollectionsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Formulaire d'ajout de document */}
+              {/* Formulaire d'ajout de document par upload de fichier */}
               {showAddDocumentForm && user && selectedCollection.owner === user.id && (
                 <Card title="Ajouter un document" className="mb-4">
                   <form onSubmit={handleAddDocument} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
@@ -519,28 +587,109 @@ export const CollectionsPage: React.FC = () => {
                       className="r-input"
                     />
                     
+                    {/* Zone de drag & drop pour l'upload de fichier */}
+                    <div
+                      className="file-drop-zone"
+                      onDragEnter={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.currentTarget.classList.add('dragging');
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.currentTarget.classList.remove('dragging');
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.currentTarget.classList.remove('dragging');
+                        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                          handleFileDrop(e.dataTransfer.files);
+                        }
+                      }}
+                    >
+                      <input
+                        type="file"
+                        id="collection-upload-input"
+                        onChange={(e) => handleFileChange(e)}
+                        accept=".pdf,.html,.htm,.md,.markdown,.txt,.text"
+                        style={{ display: 'none' }}
+                      />
+                      <label htmlFor="collection-upload-input" className="file-drop-label">
+                        <div className="file-drop-icon">
+                          <span className="material-icons-round">cloud_upload</span>
+                        </div>
+                        <div className="file-drop-text">
+                          <strong>Glissez-déposez un fichier ici</strong>
+                          <p style={{ marginTop: '4px', fontSize: '13px' }}>ou cliquez pour sélectionner</p>
+                        </div>
+                      </label>
+                    </div>
+                    
+                    {/* Liste des fichiers sélectionnés */}
+                    {addDocumentFile && (
+                      <Card title="Fichier sélectionné" className="mt-4">
+                        <div className="file-list-container">
+                          <table className="r-table file-list-table">
+                            <thead>
+                              <tr>
+                                <th>Nom du fichier</th>
+                                <th>Nom du document</th>
+                                <th>Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td>
+                                  <code>{addDocumentFile.file.name}</code>
+                                  <div style={{ fontSize: '11px', color: 'var(--r-text-muted)' }}>
+                                    {Math.round(addDocumentFile.file.size / 1024)} Ko
+                                  </div>
+                                </td>
+                                <td>
+                                  <Input
+                                    value={addDocumentFile?.documentName || ''}
+                                    onChange={(e) => setAddDocumentFile(prev => prev ? { ...prev, documentName: e.target.value } : null)}
+                                    className="r-input"
+                                    style={{ width: '100%' }}
+                                    placeholder="Nom du document"
+                                  />
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    onClick={() => setAddDocumentFile(null)}
+                                    className="r-btn r-btn-sm r-btn-danger r-btn-icon"
+                                    title="Supprimer"
+                                  >
+                                    <span className="material-icons-round">delete</span>
+                                  </button>
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </Card>
+                    )}
+                    
+                    {/* Champ metadata optionnel */}
                     <Input
-                      label="Source"
+                      label="Metadata (JSON, optionnel)"
                       value={addDocumentFormData.source}
                       onChange={(e) => handleAddDocumentFieldChange('source', e.target.value)}
-                      placeholder="mon-document-kebab-case"
+                      placeholder='{"source":"mon-site"}'
                       className="r-input"
                     />
                     
-                    <Textarea
-                      label="Contenu *"
-                      value={addDocumentFormData.content}
-                      onChange={(e) => handleAddDocumentFieldChange('content', e.target.value)}
-                      placeholder="# Titre\n\nLe texte du document..."
-                      rows={6}
-                      required
-                      className="r-textarea"
-                    />
-                    
                     <div className="flex gap-3 pt-4">
-                      <Button type="submit" variant="primary" isLoading={addDocumentLoading}>
+                      <Button type="submit" variant="primary" isLoading={addDocumentLoading} disabled={!addDocumentFile}>
                         <span className="material-icons-round">upload</span>
-                        Ajouter le document
+                        Uploader le document
                       </Button>
                       <Button type="button" variant="secondary" onClick={clearAddDocumentForm}>
                         <span className="material-icons-round">delete</span>
