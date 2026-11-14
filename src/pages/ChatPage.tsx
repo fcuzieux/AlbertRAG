@@ -5,7 +5,7 @@ import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { Select } from '../components/Select';
 import { Textarea } from '../components/Textarea';
-import { useWebhook } from '../hooks/useWebhook';
+import { useWebhook, WebhookResult } from '../hooks/useWebhook';
 import { useToast } from '../contexts/ToastContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useModels } from '../contexts/ModelsContext';
@@ -19,7 +19,9 @@ export const ChatPage: React.FC = () => {
   const { collections } = useCollections();
   const { user } = useUser();
   const { callWebhook, loading } = useWebhook();
-  const { success, error } = useToast();
+  const { success, error, warning } = useToast();
+  
+  const [retryCount, setRetryCount] = useState(0);
   
   // Filtrer les collections appartenant à l'utilisateur
   const userCollections = collections.filter(
@@ -58,6 +60,22 @@ export const ChatPage: React.FC = () => {
     }
   };
 
+  const callChatWebhook = async (): Promise<WebhookResult> => {
+    const payload = {
+      collection_id: Number(formData.collection_id),
+      messages: [
+        { role: 'system', content: formData.system_prompt },
+        { role: 'user', content: formData.user_message },
+      ],
+      model: formData.model,
+      max_tokens: Number(formData.max_tokens),
+      score_threshold: Number(formData.score_threshold),
+      rag_limit: Number(formData.rag_limit),
+      temperature: Number(formData.temperature),
+    };
+    return await callWebhook('albert-rag-chat', payload);
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!formData.collection_id) {
@@ -70,21 +88,21 @@ export const ChatPage: React.FC = () => {
     }
 
     setIsThinking(true);
+    setRetryCount(0);
+    
     try {
-      const payload = {
-        collection_id: Number(formData.collection_id),
-        messages: [
-          { role: 'system', content: formData.system_prompt },
-          { role: 'user', content: formData.user_message },
-        ],
-        model: formData.model,
-        max_tokens: Number(formData.max_tokens),
-        score_threshold: Number(formData.score_threshold),
-        rag_limit: Number(formData.rag_limit),
-        temperature: Number(formData.temperature),
-      };
-
-      const result = await callWebhook('albert-rag-chat', payload);
+      let result: WebhookResult;
+      
+      // Premier essai
+      result = await callChatWebhook();
+      
+      // Si timeout et pas encore de re-tentative, ré-essayer une fois
+      if (result.isTimeout && retryCount === 0) {
+        warning('Timeout', 'Timeout de l\'API Albert. Tentative de ré-essai...');
+        setRetryCount(1);
+        result = await callChatWebhook();
+      }
+      
       if (result.error) {
         error('Erreur', result.error);
       } else {
@@ -110,6 +128,7 @@ export const ChatPage: React.FC = () => {
       user_message: '',
     });
     setResult(null);
+    setRetryCount(0);
   };
 
   return (

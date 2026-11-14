@@ -1,6 +1,16 @@
 import { useState, useCallback } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 
+export interface WebhookResult {
+  data?: any;
+  error?: string;
+  status: number;
+  isTimeout?: boolean;
+}
+export interface WebhookOptions {
+  retryOnTimeout?: boolean;
+}
+
 export const useWebhook = () => {
   const { config } = useConfig();
   const [loading, setLoading] = useState(false);
@@ -9,7 +19,7 @@ export const useWebhook = () => {
     endpoint: string,
     payload: any = {},
     method: 'POST' | 'GET' = 'POST'
-  ) => {
+  ): Promise<WebhookResult> => {
     setLoading(true);
     try {
       const url = `${config.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
@@ -28,7 +38,17 @@ export const useWebhook = () => {
       return { data, status: response.status };
     } catch (error) {
       setLoading(false);
-      return { error: error instanceof Error ? error.message : 'Unknown error', status: 0 };
+      const isTimeout = error instanceof Error && (
+        error.name === 'TimeoutError' ||
+        error.name === 'AbortError' ||
+        error.message?.toLowerCase().includes('timeout') ||
+        error.message?.toLowerCase().includes('aborted')
+      );
+      return {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        status: 0,
+        isTimeout
+      };
     }
   }, [config.baseUrl, config.timeout]);
 
