@@ -17,10 +17,20 @@ export const IngestionPage: React.FC = () => {
   const { callWebhook, loading } = useWebhook();
   const { success, error } = useToast();
   
-  // Filtrer les collections appartenant à l'utilisateur
-  const userCollections = collections.filter(
-    (collection) => user && collection.owner === user.id
-  );
+  // Trier les collections : d'abord les privées de l'utilisateur, puis les publiques
+  const sortedCollections = [...collections].sort((a, b) => {
+    const aIsUserPrivate = user && a.owner === user.id && a.visibility === 'private';
+    const bIsUserPrivate = user && b.owner === user.id && b.visibility === 'private';
+    const aIsUserPublic = user && a.owner === user.id && a.visibility === 'public';
+    const bIsUserPublic = user && b.owner === user.id && b.visibility === 'public';
+    
+    // Ordre : 1. Privées de l'utilisateur, 2. Publiques de l'utilisateur, 3. Publiques des autres
+    if (aIsUserPrivate && !bIsUserPrivate) return -1;
+    if (!aIsUserPrivate && bIsUserPrivate) return 1;
+    if (aIsUserPublic && !bIsUserPublic) return -1;
+    if (!aIsUserPublic && bIsUserPublic) return 1;
+    return 0;
+  });
 
   const [formData, setFormData] = useState({
     collection_id: '',
@@ -99,13 +109,18 @@ export const IngestionPage: React.FC = () => {
             value={formData.collection_id}
             onChange={(e) => handleFieldChange('collection_id', e.target.value)}
             required
-            disabled={userCollections.length === 0}
+            disabled={sortedCollections.length === 0}
             options={[
-              { value: '', label: userCollections.length === 0 ? 'Aucune collection disponible' : 'Sélectionnez une collection' },
-              ...userCollections.map((collection) => ({
-                value: collection.id.toString(),
-                label: `${collection.name} (ID: ${collection.id})`
-              }))
+              { value: '', label: sortedCollections.length === 0 ? 'Aucune collection disponible' : 'Sélectionnez une collection' },
+              ...sortedCollections.map((collection) => {
+                const isPrivate = collection.visibility === 'private';
+                const visibilityLabel = isPrivate ? 'Privée' : 'Publique';
+                const ownerLabel = user && collection.owner === user.id ? ' (à moi)' : '';
+                return {
+                  value: collection.id.toString(),
+                  label: `${collection.name} [${visibilityLabel}${ownerLabel}] (ID: ${collection.id})`
+                };
+              })
             ]}
           />
           

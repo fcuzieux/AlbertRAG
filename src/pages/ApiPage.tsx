@@ -62,10 +62,20 @@ export const ApiPage: React.FC = () => {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [results, setResults] = useState<Record<string, any>>({});
   
-  // Filtrer les collections appartenant à l'utilisateur
-  const userCollections = collections.filter(
-    (collection) => user && collection.owner === user.id
-  );
+  // Trier les collections : d'abord les privées de l'utilisateur, puis les publiques
+  const sortedCollections = [...collections].sort((a, b) => {
+    const aIsUserPrivate = user && a.owner === user.id && a.visibility === 'private';
+    const bIsUserPrivate = user && b.owner === user.id && b.visibility === 'private';
+    const aIsUserPublic = user && a.owner === user.id && a.visibility === 'public';
+    const bIsUserPublic = user && b.owner === user.id && b.visibility === 'public';
+    
+    // Ordre : 1. Privées de l'utilisateur, 2. Publiques de l'utilisateur, 3. Publiques des autres
+    if (aIsUserPrivate && !bIsUserPrivate) return -1;
+    if (!aIsUserPrivate && bIsUserPrivate) return 1;
+    if (aIsUserPublic && !bIsUserPublic) return -1;
+    if (!aIsUserPublic && bIsUserPublic) return 1;
+    return 0;
+  });
   
   const endpoint = API_ENDPOINTS.find(e => e.id === activeEndpoint) || API_ENDPOINTS[0];
   
@@ -118,16 +128,21 @@ export const ApiPage: React.FC = () => {
     };
     
     // Si c'est un champ collection_id et qu'on a des collections, utiliser un sélecteur
-    if (field.name === 'collection_id' && userCollections.length > 0) {
+    if (field.name === 'collection_id' && sortedCollections.length > 0) {
       return (
         <Select
           {...commonProps}
           options={[
             { value: '', label: 'Sélectionnez une collection' },
-            ...userCollections.map((collection) => ({
-              value: collection.id.toString(),
-              label: `${collection.name} (ID: ${collection.id})`
-            }))
+            ...sortedCollections.map((collection) => {
+              const isPrivate = collection.visibility === 'private';
+              const visibilityLabel = isPrivate ? 'Privée' : 'Publique';
+              const ownerLabel = user && collection.owner === user.id ? ' (à moi)' : '';
+              return {
+                value: collection.id.toString(),
+                label: `${collection.name} [${visibilityLabel}${ownerLabel}] (ID: ${collection.id})`
+              };
+            })
           ]}
         />
       );
