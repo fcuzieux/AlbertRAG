@@ -38,6 +38,9 @@ const API_ENDPOINTS = [
   { id: 'document-delete', name: 'Supprimer un document', path: 'albert-rag-delete', fields: [
     { name: 'document_id', type: 'number', label: 'ID Document', required: true, placeholder: '42' },
   ]},
+  { id: 'document-edit', name: 'Editer un document', path: 'albert-rag-edit', fields: [
+    { name: 'document_id', type: 'number', label: 'ID Document', required: true, placeholder: '42' },
+  ]},
   { id: 'chunks-list', name: 'Lister les chunks', path: 'albert-rag-chunks', fields: [
     { name: 'document_id', type: 'number', label: 'ID Document', required: true, placeholder: '42' },
     { name: 'limit', type: 'number', label: 'Limite', placeholder: '20' },
