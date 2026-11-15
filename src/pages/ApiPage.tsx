@@ -6,6 +6,8 @@ import { Select } from '../components/Select';
 import { useWebhook } from '../hooks/useWebhook';
 import { useToast } from '../contexts/ToastContext';
 import { useConfig } from '../contexts/ConfigContext';
+import { useCollections } from '../contexts/CollectionsContext';
+import { useUser } from '../contexts/UserContext';
 
 const API_ENDPOINTS = [
   { id: 'models-list', name: 'Lister les modèles', path: 'albert-rag-models-list', fields: [] },
@@ -54,9 +56,16 @@ export const ApiPage: React.FC = () => {
   const { config } = useConfig();
   const { callWebhook, loading } = useWebhook();
   const { success, error } = useToast();
+  const { collections } = useCollections();
+  const { user } = useUser();
   const [activeEndpoint, setActiveEndpoint] = useState('models-list');
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [results, setResults] = useState<Record<string, any>>({});
+  
+  // Filtrer les collections appartenant à l'utilisateur
+  const userCollections = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
   
   const endpoint = API_ENDPOINTS.find(e => e.id === activeEndpoint) || API_ENDPOINTS[0];
   
@@ -107,6 +116,22 @@ export const ApiPage: React.FC = () => {
       required: field.required,
       placeholder: field.placeholder
     };
+    
+    // Si c'est un champ collection_id et qu'on a des collections, utiliser un sélecteur
+    if (field.name === 'collection_id' && userCollections.length > 0) {
+      return (
+        <Select
+          {...commonProps}
+          options={[
+            { value: '', label: 'Sélectionnez une collection' },
+            ...userCollections.map((collection) => ({
+              value: collection.id.toString(),
+              label: `${collection.name} (ID: ${collection.id})`
+            }))
+          ]}
+        />
+      );
+    }
     
     if (field.type === 'select') return <Select {...commonProps} options={field.options || []} />;
     if (field.type === 'number') return <Input {...commonProps} type="number" />;
