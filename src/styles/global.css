@@ -144,6 +144,12 @@ button:disabled {
   overflow-x: auto;
 }
 
+.chunks-table-container {
+  max-height: 400px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
 .navbar-user-info {
   display: flex;
   flex-direction: column;

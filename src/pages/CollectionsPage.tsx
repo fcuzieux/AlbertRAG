@@ -81,6 +81,11 @@ export const CollectionsPage: React.FC = () => {
   const { success, error: showError } = useToast();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editValues, setEditValues] = useState<{ name: string; description: string }>({ name: '', description: '' });
+  
+  // State for chunks
+  const [chunks, setChunks] = useState<any[]>([]);
+  const [chunksLoading, setChunksLoading] = useState(false);
+  const [selectedDocumentForChunks, setSelectedDocumentForChunks] = useState<number | null>(null);
 
   // Load collections on mount and when config changes
   useEffect(() => {
@@ -351,6 +356,37 @@ export const CollectionsPage: React.FC = () => {
     setAddDocumentFormData({ source: '', content: '' });
     setAddDocumentFile(null);
     setShowAddDocumentForm(false);
+  };
+
+  const viewChunks = async (documentId: number) => {
+    if (!config.baseUrl || config.baseUrl.trim() === '') {
+      showError('Erreur', 'URL de base non configurée');
+      return;
+    }
+
+    setChunksLoading(true);
+    setSelectedDocumentForChunks(documentId);
+
+    try {
+      const result = await callWebhook('albert-rag-chunks', {
+        document_id: documentId,
+        limit: 10,
+        offset: 0,
+      });
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      setChunks(result.data?.chunks || []);
+    } catch (err) {
+      console.error('Failed to fetch chunks:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch chunks';
+      showError('Erreur', errorMessage);
+      setChunks([]);
+    } finally {
+      setChunksLoading(false);
+    }
   };
 
   // Check if config is valid
@@ -738,18 +774,32 @@ export const CollectionsPage: React.FC = () => {
                             {doc.chunks ?? 'N/A'}
                           </td>
                           <td>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                deleteDocument(doc.id);
-                              }}
-                              className="r-btn r-btn-sm r-btn-danger r-btn-icon"
-                              title="Supprimer"
-                              disabled={!selectedCollection || !user || selectedCollection.owner !== user.id}
-                              style={!selectedCollection || !user || selectedCollection.owner !== user.id ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
-                            >
-                              <span className="material-icons-round">delete</span>
-                            </button>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  viewChunks(doc.id);
+                                }}
+                                className="r-btn r-btn-sm r-btn-secondary r-btn-icon"
+                                title="Voir les chunks"
+                                disabled={!selectedCollection || !user || selectedCollection.owner !== user.id}
+                                style={!selectedCollection || !user || selectedCollection.owner !== user.id ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
+                              >
+                                <span className="material-icons-round">edit</span>
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  deleteDocument(doc.id);
+                                }}
+                                className="r-btn r-btn-sm r-btn-danger r-btn-icon"
+                                title="Supprimer"
+                                disabled={!selectedCollection || !user || selectedCollection.owner !== user.id}
+                                style={!selectedCollection || !user || selectedCollection.owner !== user.id ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
+                              >
+                                <span className="material-icons-round">delete</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -757,6 +807,50 @@ export const CollectionsPage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              
+              {/* Affichage des chunks */}
+              {selectedDocumentForChunks && (
+                <Card title={`Chunks du document #${selectedDocumentForChunks}`} className="mt-4">
+                  {chunksLoading ? (
+                    <div className="r-loading">Chargement des chunks...</div>
+                  ) : chunks.length > 0 ? (
+                    <div className="r-table-container chunks-table-container">
+                      <table className="r-table">
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>Contenu</th>
+                            <th>Score</th>
+                            <th>Metadata</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {chunks.map((chunk, index) => (
+                            <tr key={chunk.id || index}>
+                              <td><code>{index + 1}</code></td>
+                              <td className="r-table-cell-name">
+                                <div style={{ maxWidth: '400px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {chunk.content || chunk.text || 'N/A'}
+                                </div>
+                              </td>
+                              <td>{chunk.score !== undefined ? chunk.score.toFixed(4) : 'N/A'}</td>
+                              <td>
+                                {chunk.metadata ? (
+                                  <code style={{ fontSize: '11px' }}>
+                                    {JSON.stringify(chunk.metadata)}
+                                  </code>
+                                ) : 'N/A'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="r-card-desc">Aucun chunk trouvé pour ce document.</p>
+                  )}
+                </Card>
+              )}
             </Card>
           )}
         </>
