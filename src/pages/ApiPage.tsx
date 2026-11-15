@@ -62,8 +62,20 @@ export const ApiPage: React.FC = () => {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [results, setResults] = useState<Record<string, any>>({});
   
-  // Trier les collections : d'abord les privées de l'utilisateur, puis les publiques
-  const sortedCollections = [...collections].sort((a, b) => {
+  // Collections de l'utilisateur (pour Supprimer, Mettre à jour, etc.)
+  const userCollectionsList = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
+  const sortedUserCollections = [...userCollectionsList].sort((a, b) => {
+    const aIsPrivate = a.visibility === 'private';
+    const bIsPrivate = b.visibility === 'private';
+    if (aIsPrivate && !bIsPrivate) return -1;
+    if (!aIsPrivate && bIsPrivate) return 1;
+    return 0;
+  });
+  
+  // Toutes les collections (pour Recherche, Lister documents)
+  const sortedAllCollections = [...collections].sort((a, b) => {
     const aIsUserPrivate = user && a.owner === user.id && a.visibility === 'private';
     const bIsUserPrivate = user && b.owner === user.id && b.visibility === 'private';
     const aIsUserPublic = user && a.owner === user.id && a.visibility === 'public';
@@ -78,6 +90,13 @@ export const ApiPage: React.FC = () => {
   });
   
   const endpoint = API_ENDPOINTS.find(e => e.id === activeEndpoint) || API_ENDPOINTS[0];
+  
+  // Déterminer quelles collections utiliser selon l'endpoint
+  const getCollectionsForEndpoint = () => {
+    // Endpoints qui doivent montrer toutes les collections (publiques + privées)
+    const allCollectionsEndpoints = ['search', 'documents-list'];
+    return allCollectionsEndpoints.includes(activeEndpoint) ? sortedAllCollections : sortedUserCollections;
+  };
   
   const handleFieldChange = (fieldName: string, value: string | number) => 
     setFormData(prev => ({ ...prev, [fieldName]: value }));
@@ -128,24 +147,28 @@ export const ApiPage: React.FC = () => {
     };
     
     // Si c'est un champ collection_id et qu'on a des collections, utiliser un sélecteur
-    if (field.name === 'collection_id' && sortedCollections.length > 0) {
-      return (
-        <Select
-          {...commonProps}
-          options={[
-            { value: '', label: 'Sélectionnez une collection' },
-            ...sortedCollections.map((collection) => {
-              const isPrivate = collection.visibility === 'private';
-              const visibilityLabel = isPrivate ? 'Privée' : 'Publique';
-              const ownerLabel = user && collection.owner === user.id ? ' (à moi)' : '';
-              return {
-                value: collection.id.toString(),
-                label: `${collection.name} [${visibilityLabel}${ownerLabel}] (ID: ${collection.id})`
-              };
-            })
-          ]}
-        />
-      );
+    if (field.name === 'collection_id') {
+      const collectionsToUse = getCollectionsForEndpoint();
+      
+      if (collectionsToUse.length > 0) {
+        return (
+          <Select
+            {...commonProps}
+            options={[
+              { value: '', label: 'Sélectionnez une collection' },
+              ...collectionsToUse.map((collection) => {
+                const isPrivate = collection.visibility === 'private';
+                const visibilityLabel = isPrivate ? 'Privée' : 'Publique';
+                const ownerLabel = user && collection.owner === user.id ? ' (à moi)' : '';
+                return {
+                  value: collection.id.toString(),
+                  label: `${collection.name} [${visibilityLabel}${ownerLabel}] (ID: ${collection.id})`
+                };
+              })
+            ]}
+          />
+        );
+      }
     }
     
     if (field.type === 'select') return <Select {...commonProps} options={field.options || []} />;

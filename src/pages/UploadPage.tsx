@@ -20,18 +20,18 @@ export const UploadPage: React.FC = () => {
   const { user } = useUser();
   const { success, error: showError } = useToast();
 
-  // Trier les collections : d'abord les privées de l'utilisateur, puis les publiques
-  const sortedCollections = [...collections].sort((a, b) => {
-    const aIsUserPrivate = user && a.owner === user.id && a.visibility === 'private';
-    const bIsUserPrivate = user && b.owner === user.id && b.visibility === 'private';
-    const aIsUserPublic = user && a.owner === user.id && a.visibility === 'public';
-    const bIsUserPublic = user && b.owner === user.id && b.visibility === 'public';
-    
-    // Ordre : 1. Privées de l'utilisateur, 2. Publiques de l'utilisateur, 3. Publiques des autres
-    if (aIsUserPrivate && !bIsUserPrivate) return -1;
-    if (!aIsUserPrivate && bIsUserPrivate) return 1;
-    if (aIsUserPublic && !bIsUserPublic) return -1;
-    if (!aIsUserPublic && bIsUserPublic) return 1;
+  // Filtrer les collections appartenant à l'utilisateur
+  const userCollections = collections.filter(
+    (collection) => user && collection.owner === user.id
+  );
+  
+  // Trier les collections : d'abord les privées, puis les publiques
+  const sortedUserCollections = [...userCollections].sort((a, b) => {
+    const aIsPrivate = a.visibility === 'private';
+    const bIsPrivate = b.visibility === 'private';
+    // Privées en premier
+    if (aIsPrivate && !bIsPrivate) return -1;
+    if (!aIsPrivate && bIsPrivate) return 1;
     return 0;
   });
 
@@ -278,7 +278,7 @@ export const UploadPage: React.FC = () => {
           <Card title="Upload des fichiers">
             <form onSubmit={handleSubmit} className="ds-row" style={{ flexDirection: 'column', gap: '16px' }}>
               {/* Sélection de collection */}
-              {sortedCollections.length > 0 ? (
+              {sortedUserCollections.length > 0 ? (
                 <Select
                   label="Collection *"
                   value={formData.collection_id}
@@ -286,13 +286,12 @@ export const UploadPage: React.FC = () => {
                   required
                   options={[
                     { value: '', label: 'Sélectionnez une collection' },
-                    ...sortedCollections.map((collection) => {
+                    ...sortedUserCollections.map((collection) => {
                       const isPrivate = collection.visibility === 'private';
                       const visibilityLabel = isPrivate ? 'Privée' : 'Publique';
-                      const ownerLabel = user && collection.owner === user.id ? ' (à moi)' : '';
                       return {
                         value: collection.id.toString(),
-                        label: `${collection.name} [${visibilityLabel}${ownerLabel}] (ID: ${collection.id})`
+                        label: `${collection.name} [${visibilityLabel}] (ID: ${collection.id})`
                       };
                     })
                   ]}
@@ -420,7 +419,7 @@ export const UploadPage: React.FC = () => {
               </div>
 
               <div className="flex gap-3 pt-4">
-                <Button type="submit" variant="primary" isLoading={loading} disabled={!isConfigValid || sortedCollections.length === 0 || files.length === 0}>
+                <Button type="submit" variant="primary" isLoading={loading} disabled={!isConfigValid || sortedUserCollections.length === 0 || files.length === 0}>
                   <span className="material-icons-round">upload</span>
                   Upload les fichiers ({files.length})
                 </Button>
