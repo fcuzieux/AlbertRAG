@@ -1,0 +1,3 @@
+# Ce dossier contient les icônes de l'application
+# Le fichier icon.svg est déjà présent
+# Pour générer les icônes PNG : npm run build:icons
