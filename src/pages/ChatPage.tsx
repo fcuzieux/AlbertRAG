@@ -156,13 +156,7 @@ export const ChatPage: React.FC = () => {
           Répondre à une question en s'appuyant sur les documents de votre collection Albert.
         </p>
         <code className="r-code-block">
-          {(() => {
-            let baseUrl = config.baseUrl.replace(/\/$/, '');
-            if (!baseUrl.match(/\/webhook(\/|$)/)) {
-              baseUrl = `${baseUrl}/webhook`;
-            }
-            return `${baseUrl}/albert-rag-chat`;
-          })()}
+          {config.baseUrl.replace(/\/$/, '')}/albert-rag-chat
         </code>
       </Card>
 

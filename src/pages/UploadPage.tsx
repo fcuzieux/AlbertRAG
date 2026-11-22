@@ -167,12 +167,7 @@ export const UploadPage: React.FC = () => {
       formDataToSend.append('chunk_min_size', formData.chunk_min_size);
     }
 
-    // Assurer que l'URL contient /webhook/ pour les webhooks n8n
-    let baseUrl = config.baseUrl.replace(/\/$/, '');
-    if (!baseUrl.match(/\/webhook(\/|$)/)) {
-      baseUrl = `${baseUrl}/webhook`;
-    }
-    const url = `${baseUrl}/albert-upload-file`;
+    const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
     
     const response = await fetch(url, {
       method: 'POST',
@@ -275,13 +270,7 @@ export const UploadPage: React.FC = () => {
               <strong>Taille maximale par fichier :</strong> 20 Mo
             </p>
             <code className="r-code-block">
-              {(() => {
-                let baseUrl = config.baseUrl.replace(/\/$/, '');
-                if (!baseUrl.match(/\/webhook(\/|$)/)) {
-                  baseUrl = `${baseUrl}/webhook`;
-                }
-                return `${baseUrl}/albert-upload-file`;
-              })()}
+              {config.baseUrl.replace(/\/$/, '')}/albert-upload-file
             </code>
           </Card>
 

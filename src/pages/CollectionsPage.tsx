@@ -322,12 +322,7 @@ export const CollectionsPage: React.FC = () => {
         formDataToSend.append('metadata', addDocumentFormData.source);
       }
 
-      // Assurer que l'URL contient /webhook/ pour les webhooks n8n
-      let baseUrl = config.baseUrl.replace(/\/$/, '');
-      if (!baseUrl.match(/\/webhook(\/|$)/)) {
-        baseUrl = `${baseUrl}/webhook`;
-      }
-      const url = `${baseUrl}/albert-upload-file`;
+      const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
       
       const response = await fetch(url, {
         method: 'POST',
@@ -807,7 +802,7 @@ export const CollectionsPage: React.FC = () => {
                                 disabled={!selectedCollection || !user}
                                 style={!selectedCollection || !user ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
                               >
-                                <span className="material-icons-round">edit</span>
+                                <span className="material-icons-round">mode_edit</span>
                               </button>
                               <button
                                 onClick={(e) => {

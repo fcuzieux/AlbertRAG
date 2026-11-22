@@ -1,0 +1,36 @@
+# Dépendances
+node_modules
+
+# Fichiers de build
+Dist
+.docker
+
+# Fichiers temporaires
+*.log
+*.tmp
+*.swp
+.DS_Store
+
+# Fichiers Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+
+# Fichiers locaux
+.env
+.env.local
+*.local
+
+# Documentation
+*.md
+PWA_README.md
+ICONS_README.md
+
+# Configuration Docker (à garder)
+!Dockerfile
+!docker-compose.yml
+!nginx.conf
+!.dockerignore

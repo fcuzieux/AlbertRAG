@@ -244,13 +244,7 @@ export const ApiPage: React.FC = () => {
       {/* URL de l'endpoint */}
       <Card title="URL de l'endpoint">
         <code className="r-code-block">
-          {(() => {
-            let baseUrl = config.baseUrl.replace(/\/$/, '');
-            if (!baseUrl.match(/\/webhook(\/|$)/)) {
-              baseUrl = `${baseUrl}/webhook`;
-            }
-            return `${baseUrl}/${endpoint.path}`;
-          })()}
+          {config.baseUrl.replace(/\/$/, '')}/{endpoint.path}
         </code>
       </Card>
     </div>

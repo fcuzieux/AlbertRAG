@@ -97,13 +97,7 @@ export const IngestionPage: React.FC = () => {
           Recevoir un document, le découper en chunks et l'envoyer dans une collection Albert.
         </p>
         <code className="r-code-block">
-          {(() => {
-            let baseUrl = config.baseUrl.replace(/\/$/, '');
-            if (!baseUrl.match(/\/webhook(\/|$)/)) {
-              baseUrl = `${baseUrl}/webhook`;
-            }
-            return `${baseUrl}/albert-rag-ingest`;
-          })()}
+          {config.baseUrl.replace(/\/$/, '')}/albert-rag-ingest
         </code>
       </Card>
 

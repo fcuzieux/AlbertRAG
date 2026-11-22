@@ -9,7 +9,14 @@
     "build:icons": "node scripts/generate-icons.js",
     "build:full": "npm run build:icons && npm run build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "docker:build": "docker build -t albert-rag-web .",
+    "docker:run": "docker run -d -p 8080:80 --name albert-rag-web albert-rag-web",
+    "docker:stop": "docker stop albert-rag-web && docker rm albert-rag-web",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "docker:rebuild": "docker-compose build --no-cache && docker-compose up -d"
   },
   "dependencies": {
     "react": "^18.2.0",
