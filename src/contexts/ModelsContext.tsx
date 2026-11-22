@@ -35,7 +35,12 @@ export const ModelsProvider: React.FC<ModelsProviderProps> = ({ children }) => {
     setError(null);
 
     try {
-      const url = `${config.baseUrl.replace(/\/$/, '')}/albert-rag-models-list`;
+      // Assurer que l'URL contient /webhook/ pour les webhooks n8n
+      let baseUrl = config.baseUrl.replace(/\/$/, '');
+      if (!baseUrl.match(/\/webhook(\/|$)/)) {
+        baseUrl = `${baseUrl}/webhook`;
+      }
+      const url = `${baseUrl}/albert-rag-models-list`;
       
       const response = await fetch(url, {
         method: 'POST',  // Utiliser POST au lieu de GET pour éviter les problèmes CORS

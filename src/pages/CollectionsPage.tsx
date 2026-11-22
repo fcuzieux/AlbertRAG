@@ -322,7 +322,12 @@ export const CollectionsPage: React.FC = () => {
         formDataToSend.append('metadata', addDocumentFormData.source);
       }
 
-      const url = `${config.baseUrl.replace(/\/$/, '')}/albert-upload-file`;
+      // Assurer que l'URL contient /webhook/ pour les webhooks n8n
+      let baseUrl = config.baseUrl.replace(/\/$/, '');
+      if (!baseUrl.match(/\/webhook(\/|$)/)) {
+        baseUrl = `${baseUrl}/webhook`;
+      }
+      const url = `${baseUrl}/albert-upload-file`;
       
       const response = await fetch(url, {
         method: 'POST',
@@ -374,13 +379,30 @@ export const CollectionsPage: React.FC = () => {
         offset: 0,
       });
 
+      console.log('Webhook albert-rag-chunks result:', result);
+
       if (result.error) {
         throw new Error(result.error);
       }
 
-      setChunks(result.data?.chunks || []);
+      // Le webhook peut retourner differentes structures
+      // Essayons plusieurs formats possibles
+      let chunksData: any[] = [];
+      
+      if (Array.isArray(result.data)) {
+        chunksData = result.data;
+      } else if (result.data?.data) {
+        chunksData = Array.isArray(result.data.data) ? result.data.data : [];
+      } else if (result.data?.chunks) {
+        chunksData = Array.isArray(result.data.chunks) ? result.data.chunks : [];
+      } else if (result.data?.items) {
+        chunksData = Array.isArray(result.data.items) ? result.data.items : [];
+      }
+      
+      console.log('Parsed chunks data:', chunksData);
+      setChunks(chunksData);
     } catch (err) {
-      console.error('Failed to fetch chunks:', err);
+      console.error('Error fetching chunks:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch chunks';
       showError('Erreur', errorMessage);
       setChunks([]);
@@ -782,8 +804,8 @@ export const CollectionsPage: React.FC = () => {
                                 }}
                                 className="r-btn r-btn-sm r-btn-secondary r-btn-icon"
                                 title="Voir les chunks"
-                                disabled={!selectedCollection || !user || selectedCollection.owner !== user.id}
-                                style={!selectedCollection || !user || selectedCollection.owner !== user.id ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
+                                disabled={!selectedCollection || !user}
+                                style={!selectedCollection || !user ? { opacity: 0.4, cursor: 'not-allowed' } : {}}
                               >
                                 <span className="material-icons-round">edit</span>
                               </button>
@@ -807,52 +829,52 @@ export const CollectionsPage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-              
-              {/* Affichage des chunks */}
-              {selectedDocumentForChunks && (
-                <Card title={`Chunks du document #${selectedDocumentForChunks}`} className="mt-4">
-                  {chunksLoading ? (
-                    <div className="r-loading">Chargement des chunks...</div>
-                  ) : chunks.length > 0 ? (
-                    <div className="r-table-container chunks-table-container">
-                      <table className="r-table">
-                        <thead>
-                          <tr>
-                            <th>#</th>
-                            <th>Contenu</th>
-                            <th>Score</th>
-                            <th>Metadata</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {chunks.map((chunk, index) => (
-                            <tr key={chunk.id || index}>
-                              <td><code>{index + 1}</code></td>
-                              <td className="r-table-cell-name">
-                                <div style={{ maxWidth: '400px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {chunk.content || chunk.text || 'N/A'}
-                                </div>
-                              </td>
-                              <td>{chunk.score !== undefined ? chunk.score.toFixed(4) : 'N/A'}</td>
-                              <td>
-                                {chunk.metadata ? (
-                                  <code style={{ fontSize: '11px' }}>
-                                    {JSON.stringify(chunk.metadata)}
-                                  </code>
-                                ) : 'N/A'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="r-card-desc">Aucun chunk trouvé pour ce document.</p>
-                  )}
-                </Card>
-              )}
             </Card>
           )}
+            
+            {/* Affichage des chunks pour le document sélectionné */}
+            {selectedDocumentForChunks && (
+              <Card title={`Chunks du document #${selectedDocumentForChunks}`} className="mt-4">
+                {chunksLoading ? (
+                  <div className="r-loading">Chargement des chunks...</div>
+                ) : chunks.length > 0 ? (
+                  <div className="r-table-container chunks-table-container">
+                    <table className="r-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Contenu</th>
+                          <th>Score</th>
+                          <th>Metadata</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chunks.map((chunk, index) => (
+                          <tr key={chunk.id || index}>
+                            <td><code>{index + 1}</code></td>
+                            <td className="r-table-cell-name">
+                              <div style={{ maxWidth: '400px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {chunk.content || chunk.text || 'N/A'}
+                              </div>
+                            </td>
+                            <td>{chunk.score !== undefined ? chunk.score.toFixed(4) : 'N/A'}</td>
+                            <td>
+                              {chunk.metadata ? (
+                                <code style={{ fontSize: '11px' }}>
+                                  {JSON.stringify(chunk.metadata)}
+                                </code>
+                              ) : 'N/A'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="r-card-desc">Aucun chunk trouvé pour ce document.</p>
+                )}
+              </Card>
+            )}
         </>
       )}
     </div>

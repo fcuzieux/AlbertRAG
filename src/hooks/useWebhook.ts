@@ -22,7 +22,12 @@ export const useWebhook = () => {
   ): Promise<WebhookResult> => {
     setLoading(true);
     try {
-      const url = `${config.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+      // Assurer que l'URL contient /webhook/ pour les webhooks n8n
+      let base = config.baseUrl.replace(/\/$/, '');
+      if (!base.match(/\/webhook(\/|$)/)) {
+        base = `${base}/webhook`;
+      }
+      const url = `${base}/${endpoint.replace(/^\//, '')}`;
 
       const response = await fetch(url, {
         method,
