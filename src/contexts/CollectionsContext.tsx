@@ -13,7 +13,7 @@ interface CollectionsContextType {
   fetchCollections: () => Promise<void>;
   createCollection: (name: string, description: string, visibility: 'public' | 'private') => Promise<Collection | null>;
   deleteCollection: (collectionId: number) => Promise<boolean>;
-  fetchDocuments: (collectionId: number) => Promise<void>;
+  fetchDocuments: (collectionId: number, limit?: number, offset?: number) => Promise<{ success: boolean }>;
   selectCollection: (collection: Collection | null) => void;
 }
 
@@ -160,10 +160,10 @@ export const CollectionsProvider: React.FC<CollectionsProviderProps> = ({ childr
     }
   }, [config.baseUrl, callWebhook, fetchCollections, selectedCollection, showError, success]);
 
-  const fetchDocuments = useCallback(async (collectionId: number) => {
+  const fetchDocuments = useCallback(async (collectionId: number, limit: number = 20, offset: number = 0) => {
     if (!config.baseUrl || config.baseUrl.trim() === '') {
       setDocuments([]);
-      return;
+      return { success: true };
     }
 
     setLoading(true);
@@ -172,8 +172,8 @@ export const CollectionsProvider: React.FC<CollectionsProviderProps> = ({ childr
     try {
       const result = await callWebhook('albert-rag-list', {
         collection_id: collectionId,
-        limit: 100,
-        offset: 0,
+        limit: limit,
+        offset: offset,
       });
 
       if (result.error) {
@@ -181,19 +181,22 @@ export const CollectionsProvider: React.FC<CollectionsProviderProps> = ({ childr
       }
 
       const responseData = result.data as DocumentsListResponse;
+      let docs: Document[] = [];
       
       if (responseData.data && Array.isArray(responseData.data)) {
-        setDocuments(responseData.data);
+        docs = responseData.data;
       } else if (Array.isArray(result.data)) {
-        setDocuments(result.data);
-      } else {
-        setDocuments([]);
+        docs = result.data;
       }
+      
+      setDocuments(docs);
+      return { success: true };
     } catch (err) {
       console.error('Failed to fetch documents:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch documents';
       setError(errorMessage);
       setDocuments([]);
+      return { success: false, error: errorMessage };
     } finally {
       setLoading(false);
     }

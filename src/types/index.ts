@@ -55,6 +55,7 @@ export interface Document {
 export interface DocumentsListResponse {
   object: string;
   data: Document[];
+  total?: number;
 }
 
 export interface UserLimit {

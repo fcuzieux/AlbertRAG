@@ -49,10 +49,23 @@ export const CollectionsPage: React.FC = () => {
   }
   const [addDocumentFile, setAddDocumentFile] = useState<UploadFile | null>(null);
   
+  // Pagination state for documents
+  const [documentsPageSize, setDocumentsPageSize] = useState<number>(20);
+  const [documentsCurrentPage, setDocumentsCurrentPage] = useState<number>(0);
+  
   // Helper pour extraire le nom sans extension
   const getNameWithoutExtension = (filename: string): string => {
     const lastDot = filename.lastIndexOf('.');
     return lastDot > 0 ? filename.substring(0, lastDot) : filename;
+  };
+  
+  // Charger les documents avec pagination
+  const loadDocuments = async (collectionId: number, page: number = 0, pageSize: number = documentsPageSize) => {
+    if (!collectionId) return;
+    
+    const offset = page * pageSize;
+    setDocumentsCurrentPage(page);
+    await fetchDocuments(collectionId, pageSize, offset);
   };
   
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,14 +136,18 @@ export const CollectionsPage: React.FC = () => {
     }
   };
 
-  const handleSelectCollection = (collection: Collection) => {
+  const handleSelectCollection = async (collection: Collection) => {
     selectCollection(collection);
+    // Réinitialiser la pagination et charger les documents
+    setDocumentsCurrentPage(0);
+    await loadDocuments(collection.id, 0, documentsPageSize);
   };
 
   const refreshAll = async () => {
     await fetchCollections();
     if (selectedCollection) {
       selectCollection(selectedCollection);
+      await loadDocuments(selectedCollection.id, documentsCurrentPage, documentsPageSize);
     }
   };
 
@@ -263,7 +280,7 @@ export const CollectionsPage: React.FC = () => {
       success('Succès', 'Document supprimé avec succès');
       // Rafraîchir les documents de la collection
       if (selectedCollection) {
-        await fetchDocuments(selectedCollection.id);
+        await loadDocuments(selectedCollection.id, documentsCurrentPage, documentsPageSize);
       }
     } catch (err) {
       console.error('Failed to delete document:', err);
@@ -342,7 +359,7 @@ export const CollectionsPage: React.FC = () => {
       setAddDocumentFormData({ source: '', content: '' });
       setShowAddDocumentForm(false);
       // Rafraîchir les documents
-      await fetchDocuments(selectedCollection.id);
+      await loadDocuments(selectedCollection.id, documentsCurrentPage, documentsPageSize);
     } catch (err) {
       console.error('Failed to upload document:', err);
       const errorMessage = err instanceof Error ? err.message : 'Failed to upload document';
@@ -824,6 +841,91 @@ export const CollectionsPage: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              
+              {/* Pagination des documents */}
+              {documents.length > 0 && selectedCollection && (
+                <div className="r-pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '16px', padding: '12px 0', borderTop: '1px solid var(--r-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '13px' }}>Afficher :</span>
+                    <Select
+                      value={documentsPageSize.toString()}
+                      onChange={(e) => {
+                        const newPageSize = parseInt(e.target.value);
+                        setDocumentsPageSize(newPageSize);
+                        loadDocuments(selectedCollection.id, 0, newPageSize);
+                        setDocumentsCurrentPage(0);
+                      }}
+                      options={[
+                        { value: '10', label: '10' },
+                        { value: '20', label: '20' },
+                        { value: '50', label: '50' },
+                      ]}
+                      style={{ width: '80px' }}
+                    />
+                    <span style={{ fontSize: '13px' }}>
+                      {documents.length} documents affichés
+                    </span>
+                  </div>
+                  
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        if (documentsCurrentPage > 0) {
+                          loadDocuments(selectedCollection.id, 0, documentsPageSize);
+                          setDocumentsCurrentPage(0);
+                        }
+                      }}
+                      disabled={documentsCurrentPage === 0}
+                      title="Première page"
+                    >
+                      <span className="material-icons-round" style={{ fontSize: '18px' }}>first_page</span>
+                    </Button>
+                    
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        if (documentsCurrentPage > 0) {
+                          loadDocuments(selectedCollection.id, documentsCurrentPage - 1, documentsPageSize);
+                        }
+                      }}
+                      disabled={documentsCurrentPage === 0}
+                      title="Page précédente"
+                    >
+                      <span className="material-icons-round" style={{ fontSize: '18px' }}>chevron_left</span>
+                    </Button>
+                    
+                    <span style={{ fontSize: '13px' }}>
+                      Page {documentsCurrentPage + 1} / {Math.ceil(selectedCollection.documents / documentsPageSize)}
+                    </span>
+                    
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        loadDocuments(selectedCollection.id, documentsCurrentPage + 1, documentsPageSize);
+                      }}
+                      disabled={documents.length < documentsPageSize}
+                      title="Page suivante"
+                    >
+                      <span className="material-icons-round" style={{ fontSize: '18px' }}>chevron_right</span>
+                    </Button>
+                    
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        const totalPages = Math.ceil(selectedCollection.documents / documentsPageSize) - 1;
+                        if (totalPages > documentsCurrentPage) {
+                          loadDocuments(selectedCollection.id, totalPages, documentsPageSize);
+                        }
+                      }}
+                      disabled={documents.length < documentsPageSize || documentsCurrentPage >= Math.ceil(selectedCollection.documents / documentsPageSize) - 1}
+                      title="Dernière page"
+                    >
+                      <span className="material-icons-round" style={{ fontSize: '18px' }}>last_page</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
             </Card>
           )}
             
