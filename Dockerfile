@@ -1,43 +1,31 @@
 # Dockerfile pour l'application Albert RAG Web
 # Utilise un build multi-stage pour réduire la taille de l'image finale
 
-# Stage 1: Build de l'application
+# Stage 1: Build
 FROM node:20-alpine AS builder
 
-# Définir le répertoire de travail
 WORKDIR /app
 
-# Copier les fichiers de configuration
+# Copier TOUT ce qui est nécessaire pour le build
 COPY package*.json ./
 COPY tsconfig.json ./
 COPY tsconfig.node.json ./
 COPY vite.config.ts ./
-
-# Installer les dépendances
-RUN npm ci
-
-# Copier les fichiers source
 COPY src ./src/
 COPY public ./public/
 COPY index.html ./
 
-# Builder l'application
+RUN npm ci
 RUN npm run build
 
-# Stage 2: Serveur de production avec Nginx
+# Stage 2: Nginx
 FROM nginx:alpine
 
-# Copier la configuration Nginx personnalisée
+# Remplacer la config par défaut
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Copier les fichiers build depuis le stage builder
+# Copier TOUT le contenu de dist (y compris index.html et assets/)
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copier l'index.html à la racine (pour les routes SPAs)
-COPY --from=builder /app/index.html /usr/share/nginx/html/index.html
-
-# Exposer le port 80
 EXPOSE 80
-
-# Lancer Nginx
 CMD ["nginx", "-g", "daemon off;"]
