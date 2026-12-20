@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   albert-rag-web:
     build:
@@ -7,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: albert-rag-web
     ports:
-      - "8080:80"
+      - "5173:80"
     restart: unless-stopped
     environment:
       - NODE_ENV=production
