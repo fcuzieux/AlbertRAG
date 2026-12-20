@@ -49,9 +49,9 @@ export const ChatPage: React.FC = () => {
     model: defaultModel,
     max_tokens: 1500,
     score_threshold: 0.3,
-    rag_limit: 5,
+    rag_limit: 20,
     temperature: 0.4,
-    system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis.',
+    system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis. Cite pour chaque affirmation le numéro de l\'extrait concerné, sous la forme [1], [2], etc. Si l\'information ne figure dans aucun extrait, indique-le explicitement.',
     user_message: '',
   });
   
@@ -132,9 +132,9 @@ export const ChatPage: React.FC = () => {
       model: config.defaultModel || 'openai/gpt-oss-120b',
       max_tokens: 1500,
       score_threshold: 0.3,
-      rag_limit: 5,
+      rag_limit: 20,
       temperature: 0.4,
-      system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis.',
+      system_prompt: 'Tu es un assistant pédagogique qui répond en s\'appuyant sur les extraits fournis. Cite pour chaque affirmation le numéro de l\'extrait concerné, sous la forme [1], [2], etc. Si l\'information ne figure dans aucun extrait, indique-le explicitement.',
       user_message: '',
     });
     setResult(null);
@@ -194,6 +194,9 @@ export const ChatPage: React.FC = () => {
             <Input
               label="Max Tokens"
               type="number"
+              min="100"
+              max="10000"
+              step="100"
               value={formData.max_tokens}
               onChange={(e) => handleFieldChange('max_tokens', e.target.value)}
               placeholder="1500"
@@ -201,6 +204,8 @@ export const ChatPage: React.FC = () => {
             <Input
               label="Seuil de score"
               type="number"
+              min="0"
+              max="1"
               step="0.1"
               value={formData.score_threshold}
               onChange={(e) => handleFieldChange('score_threshold', e.target.value)}
@@ -209,13 +214,18 @@ export const ChatPage: React.FC = () => {
             <Input
               label="Limite RAG"
               type="number"
+              min="5"
+              max="100"
+              step="1"
               value={formData.rag_limit}
               onChange={(e) => handleFieldChange('rag_limit', e.target.value)}
-              placeholder="5"
+              placeholder="20"
             />
             <Input
               label="Température"
               type="number"
+              min="0"
+              max="1"
               step="0.1"
               value={formData.temperature}
               onChange={(e) => handleFieldChange('temperature', e.target.value)}
@@ -264,7 +274,7 @@ export const ChatPage: React.FC = () => {
       {result && (
         <Card title="Réponse">
           <div className="chat-response-container">
-            <div className="r-card" style={{ background: 'var(--r-surface-alt)' }}>
+            <div className="r-card" style={{ background: 'var(--r-surface-alt)', maxHeight: '400px', overflowY: 'auto' }}>
               <div className="r-markdown">
                 <ReactMarkdown>
                   {result.choices?.[0]?.message?.content || 'Pas de réponse'}
@@ -272,6 +282,47 @@ export const ChatPage: React.FC = () => {
               </div>
             </div>
           </div>
+          
+          {/* Sources */}
+          {result.chunks && result.chunks.length > 0 && (
+            <div className="mt-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span>📎</span>
+                <h3 className="r-stat-label" style={{ fontSize: '1.1rem', fontWeight: 600 }}>Sources</h3>
+              </div>
+              <div className="r-card" style={{ background: 'var(--r-surface)' }}>
+                {result.chunks.map((chunk: any, index: number) => {
+                  const metadata = chunk.metadata || chunk.chunk?.metadata || {};
+                  const title = metadata.title || 'Document sans titre';
+                  const date = metadata.date || null;
+                  const uri = metadata.uri || metadata.source_uri || null;
+                  const relevance = (chunk.score * 100).toFixed(0);
+                  
+                  return (
+                    <div key={index} className="mb-3 pb-3" style={index < result.chunks.length - 1 ? { borderBottom: '1px solid var(--r-border)' } : {}}>
+                      <div className="text-sm">
+                        <span className="text-indigo-600 font-medium">[{index + 1}]</span>
+                        <span className="ml-2">Pertinence: {relevance}%</span>
+                        <span className="ml-2">- Source: "{title}"</span>
+                        {date && <span className="ml-2 text-muted">date:"{date}"</span>}
+                        {date && <br />}
+                        {uri && (
+                          <a 
+                            href={uri} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="ml-2 text-indigo-600 hover:underline"
+                          >
+                            Link:"{uri}"
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           
           <div className="ds-grid-3 mt-4">
             <div className="r-stat-card">
